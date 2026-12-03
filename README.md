@@ -2,6 +2,10 @@
 
 Applicazione web installabile per generare file Excel di etichette TICO in formato A4. Apri `index.html` in un browser moderno; per usare ExcelJS e SheetJS è necessaria una connessione Internet. La modalità PWA si installa dal pulsante dell'app o dal menu del browser dopo la pubblicazione su HTTPS.
 
+L'app supporta le griglie 2 × 4, 1 × 2 e un formato personalizzato (numero di righe/colonne e dimensioni in millimetri), quattro righe di testo per etichetta e l'adattamento indipendente del carattere di ogni riga.
+
+Versione condivisibile: https://antoniogarofalo-agf.github.io/maschera-etichette-tico/
+
 ## Pubblicazione su GitHub Pages
 
 La pagina principale è `index.html`. Nel repository, apri **Settings > Pages**, seleziona **Deploy from a branch**, scegli `main` e `/ (root)`, quindi salva. L'indirizzo del sito sarà `https://<utente-o-organizzazione>.github.io/<repository>/`.
