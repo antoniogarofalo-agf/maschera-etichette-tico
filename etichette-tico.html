@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maschera Etichette TICO</title>
+  <meta name="theme-color" content="#4f46e5" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./tico-icon.svg" type="image/svg+xml" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .label-preview { font-family: "Aptos Narrow", "Arial Narrow", Arial, sans-serif; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; line-height: 1.05; }
+    .soft-scroll::-webkit-scrollbar { width: 7px; height: 7px; }
+    .soft-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
+    body.dark-mode { color-scheme: dark; background: #0b1220; color: #e2e8f0; }
+    body.dark-mode .bg-slate-50, body.dark-mode .bg-slate-100 { background-color: #111b2d; }
+    body.dark-mode .bg-white { background-color: #172235; }
+    body.dark-mode .bg-emerald-50 { background-color: #103329; }
+    body.dark-mode .bg-indigo-50 { background-color: #20264a; }
+    body.dark-mode .bg-amber-50 { background-color: #3a2a12; }
+    body.dark-mode .bg-amber-50\/40 { background-color: #3a2a12; }
+    body.dark-mode .text-slate-900, body.dark-mode .text-slate-800, body.dark-mode .text-slate-700 { color: #e2e8f0; }
+    body.dark-mode .text-slate-600, body.dark-mode .text-slate-500 { color: #a7b4c8; }
+    body.dark-mode .text-slate-400, body.dark-mode .text-slate-300 { color: #8493aa; }
+    body.dark-mode .border-slate-200, body.dark-mode .border-slate-300 { border-color: #344158; }
+    body.dark-mode .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #344158; }
+    body.dark-mode input, body.dark-mode select { color: #e2e8f0; }
+    body.dark-mode input::placeholder { color: #8493aa; }
+    body.dark-mode option { background: #172235; color: #e2e8f0; }
+    body.dark-mode .label-preview { background: #fff; color: #0f172a; border-color: #cbd5e1; }
+    body.dark-mode .label-preview span { color: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useEffect, useMemo, useRef, useState } = React;
+    const fields = [
+      { key: "line1", label: "Riga 1", hint: "Testo principale" },
+      { key: "line2", label: "Riga 2", hint: "Testo secondario" },
+      { key: "line3", label: "Riga 3", hint: "Codice, lotto o note" },
+      { key: "qty", label: "Quantità", hint: "Copie richieste" }
+    ];
+    const layouts = {
+      "2x4": { columns: 2, rows: 4, capacity: 8, columnWidth: 52, rowHeight: 209.1 },
+      "1x2": { columns: 1, rows: 2, capacity: 2, columnWidth: 104, rowHeight: 418.2 }
+    };
+    const newRow = () => ({ line1: "", line2: "", line3: "", qty: 1 });
+    const emptyMapping = () => ({ line1: "", line2: "", line3: "", qty: "" });
+    const headerKey = value => String(value ?? "").trim().toLocaleLowerCase("it")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+
+    function App() {
+      const [mode, setMode] = useState("manual");
+      const [manualRows, setManualRows] = useState([newRow()]);
+      const [layoutKey, setLayoutKey] = useState("2x4");
+      const [startPosition, setStartPosition] = useState(1);
+      const [darkMode, setDarkMode] = useState(() => localStorage.getItem("tico-theme") === "dark");
+      const [installPrompt, setInstallPrompt] = useState(null);
+      const [fontSize, setFontSize] = useState(45);
+      const [uppercase, setUppercase] = useState(true);
+      const [bold, setBold] = useState(true);
+      const [page, setPage] = useState(0);
+      const [toast, setToast] = useState(null);
+      const [dragging, setDragging] = useState(false);
+      const [fileName, setFileName] = useState("");
+      const [headers, setHeaders] = useState([]);
+      const [sourceRows, setSourceRows] = useState([]);
+      const [mapping, setMapping] = useState(emptyMapping);
+      const [importedRows, setImportedRows] = useState([]);
+      const layout = layouts[layoutKey];
+      const fileInput = useRef(null);
+      const activeRows = mode === "manual" ? manualRows : importedRows;
+
+      const notify = (message, kind = "error") => {
+        setToast({ message, kind });
+        window.setTimeout(() => setToast(null), 4200);
+      };
+
+      const updateRows = mode === "manual" ? setManualRows : setImportedRows;
+      const validated = useMemo(() => activeRows.map((row, index) => {
+        const quantity = String(row.qty ?? "").trim();
+        const count = Number(quantity);
+        const hasText = [row.line1, row.line2, row.line3].some(value => String(value ?? "").trim());
+        const errors = [];
+        if (!quantity) errors.push("Quantità mancante");
+        else if (!Number.isInteger(count) || count < 1) errors.push("Inserisci una quantità intera maggiore di zero");
+        if (!hasText) errors.push("Inserisci almeno una riga di testo");
+        return { row, index, errors, count: errors.length ? 0 : count };
+      }), [activeRows]);
+      const printLabels = useMemo(() => validated.flatMap(item => {
+        if (!item.count) return [];
+        const lines = [item.row.line1, item.row.line2, item.row.line3]
+          .map(value => String(value ?? "").trim()).filter(Boolean);
+        const text = lines.join("\n");
+        const finalText = uppercase ? text.toLocaleUpperCase("it") : text;
+        return Array.from({ length: item.count }, () => finalText);
+      }), [validated, uppercase]);
+      const offset = Math.max(0, Math.min(layout.capacity - 1, Number(startPosition) - 1 || 0));
+      const sheetCount = printLabels.length ? Math.ceil((printLabels.length + offset) / layout.capacity) : 0;
+      const remaining = sheetCount ? (layout.capacity - ((printLabels.length + offset) % layout.capacity)) % layout.capacity : 0;
+      const pages = useMemo(() => {
+        if (!printLabels.length) return [];
+        const cells = Array(offset).fill("");
+        cells.push(...printLabels);
+        return Array.from({ length: Math.ceil(cells.length / layout.capacity) }, (_, index) =>
+          Array.from({ length: layout.capacity }, (_, cellIndex) => cells[index * layout.capacity + cellIndex] ?? ""));
+      }, [printLabels, offset, layout.capacity]);
+
+      useEffect(() => {
+        if (page >= pages.length) setPage(Math.max(0, pages.length - 1));
+      }, [page, pages.length]);
+      useEffect(() => {
+        setStartPosition(position => Math.min(position, layout.capacity));
+      }, [layout.capacity]);
+      useEffect(() => {
+        document.body.classList.toggle("dark-mode", darkMode);
+        localStorage.setItem("tico-theme", darkMode ? "dark" : "light");
+      }, [darkMode]);
+      useEffect(() => {
+        const handleInstallPrompt = event => {
+          event.preventDefault();
+          setInstallPrompt(event);
+        };
+        const handleInstalled = () => {
+          setInstallPrompt(null);
+          notify("App installata sul dispositivo.", "success");
+        };
+        window.addEventListener("beforeinstallprompt", handleInstallPrompt);
+        window.addEventListener("appinstalled", handleInstalled);
+        if ("serviceWorker" in navigator && /^https?:$/.test(window.location.protocol)) {
+          navigator.serviceWorker.register("./service-worker.js")
+            .catch(error => console.error("Registrazione app web non riuscita:", error));
+        }
+        return () => {
+          window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
+          window.removeEventListener("appinstalled", handleInstalled);
+        };
+      }, []);
+
+      const patchRow = (index, key, value) => updateRows(rows =>
+        rows.map((row, rowIndex) => rowIndex === index ? { ...row, [key]: value } : row));
+      const addRow = () => updateRows(rows => [...rows, newRow()]);
+      const duplicateRow = index => updateRows(rows => {
+        const copy = { ...rows[index] };
+        return [...rows.slice(0, index + 1), copy, ...rows.slice(index + 1)];
+      });
+      const deleteRow = index => updateRows(rows => rows.filter((_, rowIndex) => rowIndex !== index));
+
+      const inferMapping = columnNames => {
+        const rules = {
+          line1: ["riga1", "testoprincipale", "principale", "titolo", "nome", "etichetta"],
+          line2: ["riga2", "testosecondario", "sottotitolo", "secondario"],
+          line3: ["riga3", "codice", "lotto", "note"],
+          qty: ["quantita", "qta", "copie", "pezzi", "qty", "quantity"]
+        };
+        const result = emptyMapping();
+        Object.entries(rules).forEach(([key, candidates]) => {
+          const found = columnNames.findIndex(name => candidates.some(candidate => headerKey(name).includes(candidate)));
+          if (found >= 0) result[key] = String(found);
+        });
+        columnNames.forEach((_, index) => {
+          if (Object.values(result).includes(String(index))) return;
+          const target = ["line1", "line2", "line3", "qty"].find(key => !result[key]);
+          if (target) result[target] = String(index);
+        });
+        return result;
+      };
+
+      const readFile = async file => {
+        if (!file) return;
+        const extension = file.name.split(".").pop().toLowerCase();
+        if (!["xlsx", "xls", "csv"].includes(extension)) {
+          notify("Formato non supportato. Scegli un file .xlsx, .xls o .csv.");
+          return;
+        }
+        try {
+          const data = await file.arrayBuffer();
+          const workbook = XLSX.read(data, { type: "array", raw: false });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const matrix = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "", raw: false });
+          if (!matrix.length || !matrix[0].some(value => String(value ?? "").trim())) {
+            notify("Il file non contiene intestazioni leggibili nella prima riga.");
+            return;
+          }
+          const columnNames = matrix[0].map((value, index) => String(value ?? "").trim() || `Colonna ${index + 1}`);
+          const dataRows = matrix.slice(1).filter(row => row.some(value => String(value ?? "").trim()));
+          if (!dataRows.length) {
+            notify("Non ci sono righe di dati da importare.", "warning");
+            return;
+          }
+          setHeaders(columnNames);
+          setSourceRows(dataRows);
+          setMapping(inferMapping(columnNames));
+          setFileName(file.name);
+          setImportedRows(dataRows.map(() => ({ ...newRow(), qty: "" })));
+          setMode("import");
+          notify(`File caricato: ${dataRows.length} righe da mappare.`, "success");
+        } catch (error) {
+          console.error(error);
+          notify("Impossibile leggere il file. Verifica che non sia danneggiato.");
+        }
+      };
+
+      const applyMapping = () => {
+        const mappedRows = sourceRows.map(source => ({
+          line1: mapping.line1 === "" ? "" : String(source[Number(mapping.line1)] ?? ""),
+          line2: mapping.line2 === "" ? "" : String(source[Number(mapping.line2)] ?? ""),
+          line3: mapping.line3 === "" ? "" : String(source[Number(mapping.line3)] ?? ""),
+          qty: mapping.qty === "" ? "" : String(source[Number(mapping.qty)] ?? "").trim()
+        }));
+        setImportedRows(mappedRows);
+        notify("Mappatura applicata. Controlla i dati prima dell'esportazione.", "success");
+      };
+
+      const downloadTemplate = async () => {
+        try {
+          const workbook = new ExcelJS.Workbook();
+          const sheet = workbook.addWorksheet("Esempio");
+          sheet.addRow(["Riga 1", "Riga 2", "Riga 3", "Quantità"]);
+          sheet.addRow(["KIT PLANNING", "BIMBY", "Lotto 2026", 2]);
+          sheet.addRow(["ETICHETTA ESEMPIO", "Sottotitolo", "", 1]);
+          sheet.getRow(1).font = { bold: true };
+          sheet.columns = [{ width: 28 }, { width: 24 }, { width: 24 }, { width: 14 }];
+          const buffer = await workbook.xlsx.writeBuffer();
+          saveFile(buffer, "Modello_importazione_etichette.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        } catch (error) {
+          console.error(error);
+          notify("Non è stato possibile creare il modello Excel.");
+        }
+      };
+
+      const saveFile = (data, name, mime) => {
+        const blob = new Blob([data], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      };
+
+      const exportWorkbook = async () => {
+        if (!printLabels.length) {
+          notify("Aggiungi almeno un'etichetta valida prima di esportare.");
+          return;
+        }
+        const invalidCount = validated.filter(item => item.errors.length).length;
+        if (invalidCount) {
+          notify(`Correggi le ${invalidCount} righe non valide prima di esportare.`);
+          return;
+        }
+        try {
+          const workbook = new ExcelJS.Workbook();
+          const sheet = workbook.addWorksheet("Foglio1", {
+            views: [{ showGridLines: true }]
+          });
+          sheet.columns = Array.from({ length: layout.columns }, (_, index) => ({
+            key: String.fromCharCode(65 + index),
+            width: layout.columnWidth
+          }));
+          const cells = Array(offset).fill("");
+          cells.push(...printLabels);
+          const rowCount = sheetCount * layout.rows;
+          for (let rowNumber = 1; rowNumber <= rowCount; rowNumber++) {
+            const row = sheet.getRow(rowNumber);
+            row.height = layout.rowHeight;
+            for (let col = 1; col <= layout.columns; col++) {
+              const value = cells[(rowNumber - 1) * layout.columns + col - 1] ?? "";
+              const cell = row.getCell(col);
+              cell.value = value;
+              cell.font = { name: "Aptos Narrow", size: Number(fontSize), bold, color: { argb: "FF000000" } };
+              cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+              cell.border = {};
+            }
+            if (rowNumber % layout.rows === 0 && rowNumber < rowCount) row.addPageBreak();
+          }
+          sheet.pageSetup = {
+            paperSize: 9,
+            orientation: "portrait",
+            scale: 95,
+            fitToPage: false,
+            horizontalCentered: true,
+            showGridLines: false,
+            printArea: `A1:${String.fromCharCode(64 + layout.columns)}${rowCount}`,
+            margins: { top: 0.19685, bottom: 0.19685, left: 0.19685, right: 0.19685, header: 0.19685, footer: 0.19685 }
+          };
+          const buffer = await workbook.xlsx.writeBuffer();
+          saveFile(buffer, "MASCHERA_ETICHETTE_TICO.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+          notify("File Excel pronto per la stampa.", "success");
+        } catch (error) {
+          console.error(error);
+          notify("Esportazione non riuscita. Riprova o controlla il browser.");
+        }
+      };
+
+      const handleDrop = event => {
+        event.preventDefault();
+        setDragging(false);
+        readFile(event.dataTransfer.files[0]);
+      };
+      const installApp = async () => {
+        if (!installPrompt) return;
+        await installPrompt.prompt();
+        await installPrompt.userChoice;
+        setInstallPrompt(null);
+      };
+
+      const currentCells = pages[page] || Array(layout.capacity).fill("");
+      const renderRowEditor = (row, index) => (
+        <div key={index} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1.3fr_1.2fr_1.2fr_105px_80px] md:items-end">
+          {fields.map(field => (
+            <label key={field.key} className="block min-w-0">
+              <span className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-600">
+                <span>{field.label}</span><span className="font-normal text-slate-400">{field.hint}</span>
+              </span>
+              <input
+                type={field.key === "qty" ? "number" : "text"}
+                min={field.key === "qty" ? 1 : undefined}
+                step={field.key === "qty" ? 1 : undefined}
+                value={row[field.key] ?? ""}
+                onChange={event => patchRow(index, field.key, event.target.value)}
+                placeholder={field.key === "qty" ? "1" : "Scrivi il testo…"}
+                className={`w-full rounded-lg border px-3 py-2.5 text-sm tabular-nums outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 ${validated[index]?.errors.length && (field.key === "qty" || ![row.line1,row.line2,row.line3].some(v=>String(v??"").trim())) ? "border-amber-300 bg-amber-50/40" : "border-slate-200 bg-white"}`}
+              />
+            </label>
+          ))}
+          <div className="flex items-center justify-end gap-1 pb-0.5">
+            <button type="button" onClick={() => duplicateRow(index)} title="Duplica riga" aria-label="Duplica riga" className="rounded-lg p-2 text-slate-500 hover:bg-indigo-50 hover:text-indigo-700">⧉</button>
+            <button type="button" onClick={() => deleteRow(index)} title="Elimina riga" aria-label="Elimina riga" className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600">×</button>
+          </div>
+          {validated[index]?.errors.length > 0 && (
+            <p className="text-xs text-amber-700 md:col-span-5">{validated[index].errors.join(" · ")}</p>
+          )}
+        </div>
+      );
+
+      return (
+        <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-9">
+          <header className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-xl text-white shadow-lg shadow-indigo-200">▦</div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.17em] text-indigo-600">TICO · Formato A4</p>
+                <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Maschera etichette</h1>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 self-start sm:self-center">
+              <svg role="img" aria-label="Logo PrintValue" viewBox="0 0 1024 275" className="h-9 w-auto max-w-[150px]" xmlns="http://www.w3.org/2000/svg">
+                <path fill="#e40032" d="M96 0h796v24H96zM160 108h22L113 275H96z"/>
+                <text x="202" y="244" fontFamily="Arial, Helvetica, sans-serif" fontSize="158" fontWeight="700" letterSpacing="-8" fill={darkMode ? "#e2e8f0" : "#30313a"}>Print</text>
+                <text x="520" y="244" fontFamily="Arial, Helvetica, sans-serif" fontSize="158" fontWeight="700" letterSpacing="-8" fill="#e40032">Value</text>
+              </svg>
+              {installPrompt && <button type="button" onClick={installApp} className="rounded-full bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700">Installa app</button>}
+              <button type="button" role="switch" aria-checked={darkMode} aria-label="Modalità scura" onClick={() => setDarkMode(value => !value)} className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${darkMode ? "border-slate-600 bg-slate-800 text-slate-100" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>
+                <span aria-hidden="true">{darkMode ? "☾" : "☀"}</span>{darkMode ? "Modalità scura" : "Modalità chiara"}
+              </button>
+              <div className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
+                <span className="h-2 w-2 rounded-full bg-emerald-500"></span> {layout.capacity} etichette per foglio
+              </div>
+            </div>
+          </header>
+
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_410px]">
+            <section className="min-w-0 space-y-5">
+              <div className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm" role="tablist" aria-label="Modalità di inserimento">
+                <button role="tab" aria-selected={mode === "manual"} onClick={() => setMode("manual")} className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${mode === "manual" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Inserimento manuale</button>
+                <button role="tab" aria-selected={mode === "import"} onClick={() => setMode("import")} className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${mode === "import" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Importa Excel / CSV</button>
+              </div>
+
+              {mode === "manual" ? (
+                <div className="space-y-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div><h2 className="text-lg font-bold">Etichette da stampare</h2><p className="mt-1 text-sm text-slate-500">Compila le righe e indica quante copie servono.</p></div>
+                  </div>
+                  <div className="space-y-3">{manualRows.map(renderRowEditor)}</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button onClick={addRow} className="rounded-lg border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">＋ Aggiungi riga</button>
+                    <button onClick={() => { setManualRows([]); }} className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-500 hover:bg-slate-100">Svuota elenco</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  <div>
+                    <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                      <div><h2 className="text-lg font-bold">Importa da file</h2><p className="mt-1 text-sm text-slate-500">Carica un foglio e verifica le colonne riconosciute.</p></div>
+                      <button onClick={downloadTemplate} className="text-left text-sm font-semibold text-indigo-700 hover:text-indigo-900">↓ Scarica modello Excel di esempio</button>
+                    </div>
+                    <div
+                      onDragOver={e => { e.preventDefault(); setDragging(true); }}
+                      onDragLeave={() => setDragging(false)}
+                      onDrop={handleDrop}
+                      onClick={() => fileInput.current?.click()}
+                      className={`cursor-pointer rounded-2xl border-2 border-dashed px-5 py-8 text-center transition ${dragging ? "border-indigo-500 bg-indigo-50" : "border-slate-300 bg-white hover:border-indigo-300 hover:bg-indigo-50/30"}`}
+                    >
+                      <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-xl text-indigo-600">↑</div>
+                      <p className="text-sm font-semibold text-slate-800">{fileName || "Trascina qui il tuo file oppure fai clic per sceglierlo"}</p>
+                      <p className="mt-1 text-xs text-slate-500">Formati accettati: .xlsx, .xls, .csv</p>
+                      <input ref={fileInput} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={e => { readFile(e.target.files[0]); e.target.value = ""; }} />
+                    </div>
+                  </div>
+
+                  {headers.length > 0 && (
+                    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div><h3 className="font-semibold">Mappatura colonne</h3><p className="text-xs text-slate-500">Scegli quale colonna alimenta ciascun campo.</p></div>
+                        <button onClick={applyMapping} className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700">Applica mappatura</button>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {fields.map(field => (
+                          <label key={field.key} className="text-xs font-semibold text-slate-600">{field.label}
+                            <select value={mapping[field.key]} onChange={e => setMapping(m => ({ ...m, [field.key]: e.target.value }))} className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 outline-none focus:border-indigo-400">
+                              <option value="">— Non mappare —</option>
+                              {headers.map((header, index) => <option key={index} value={String(index)}>{header}</option>)}
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                      <p className="mt-3 text-xs text-slate-400">{sourceRows.length} righe dati rilevate nel file.</p>
+                    </div>
+                  )}
+
+                  {importedRows.length > 0 && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-end justify-between gap-2">
+                        <div><h3 className="text-base font-bold">Controlla i dati importati</h3><p className="mt-1 text-xs text-slate-500">I campi sono modificabili; correggi le righe evidenziate.</p></div>
+                        <button onClick={addRow} className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">＋ Aggiungi riga</button>
+                      </div>
+                      <div className="space-y-3">{importedRows.map(renderRowEditor)}</div>
+                    </div>
+                  )}
+                  {headers.length === 0 && <p className="rounded-xl bg-slate-100 p-4 text-sm text-slate-500">Carica il modello compilato o un tuo file con le intestazioni nella prima riga.</p>}
+                </div>
+              )}
+
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div><h2 className="font-bold">Impostazioni etichetta</h2><p className="mt-0.5 text-xs text-slate-500">Le impostazioni si applicano a tutte le etichette.</p></div>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{fontSize} pt</span>
+                </div>
+                <div className="grid gap-5 md:grid-cols-[1fr_auto_auto_auto_auto] md:items-center">
+                  <label className="text-sm font-medium text-slate-700">Dimensione font
+                    <div className="mt-2 flex items-center gap-3">
+                      <input aria-label="Dimensione font" type="range" min="8" max="96" value={fontSize} onChange={e => setFontSize(Number(e.target.value))} className="w-full accent-indigo-600" />
+                      <input type="number" min="8" max="96" value={fontSize} onChange={e => setFontSize(Math.max(8, Math.min(96, Number(e.target.value) || 8)))} className="w-[68px] rounded-lg border border-slate-200 px-2 py-1.5 text-center text-sm" />
+                    </div>
+                  </label>
+                  <label className="text-sm font-medium text-slate-700">Griglia di stampa
+                    <select value={layoutKey} onChange={e => setLayoutKey(e.target.value)} className="mt-2 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+                      <option value="2x4">2 × 4 (8 etichette)</option>
+                      <option value="1x2">1 × 2 (2 etichette)</option>
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium text-slate-700">Posizione di partenza
+                    <select value={startPosition} onChange={e => setStartPosition(Number(e.target.value))} className="mt-2 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+                      {Array.from({ length: layout.capacity }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+                    </select>
+                  </label>
+                  <Toggle label="Tutto maiuscolo" checked={uppercase} onChange={setUppercase} />
+                  <Toggle label="Grassetto" checked={bold} onChange={setBold} />
+                </div>
+              </section>
+
+              <div className="flex flex-col gap-3 rounded-2xl bg-indigo-950 p-4 text-white shadow-lg shadow-indigo-100 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                <div><p className="font-semibold">Pronto per la stampa?</p><p className="mt-1 text-xs text-indigo-200">Excel A4 · verticale · scala 95% · margini 0,5 cm</p></div>
+                <button onClick={exportWorkbook} className="rounded-xl bg-indigo-400 px-5 py-3 text-sm font-bold text-indigo-950 shadow-sm transition hover:bg-indigo-300 focus:outline-none focus:ring-4 focus:ring-indigo-300/40">Esporta Excel Maschera TICO <span aria-hidden="true">→</span></button>
+              </div>
+            </section>
+
+            <aside className="space-y-4 xl:sticky xl:top-5">
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="mb-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div><h2 className="font-bold">Anteprima di stampa</h2><p className="mt-0.5 text-xs text-slate-500">Foglio A4 · griglia {layout.columns} × {layout.rows}</p></div>
+                    <div className="flex items-center gap-1">
+                      <button disabled={!pages.length || page === 0} onClick={() => setPage(p => Math.max(0, p - 1))} aria-label="Foglio precedente" className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30">‹</button>
+                      <span className="min-w-[78px] text-center text-xs font-semibold text-slate-600">Foglio {pages.length ? page + 1 : 0} di {pages.length}</span>
+                      <button disabled={!pages.length || page >= pages.length - 1} onClick={() => setPage(p => Math.min(pages.length - 1, p + 1))} aria-label="Foglio successivo" className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30">›</button>
+                    </div>
+                  </div>
+                </div>
+                <div className="mx-auto flex aspect-[210/297] w-full max-w-[330px] flex-col bg-white shadow-[0_4px_20px_rgba(15,23,42,0.12)] ring-1 ring-slate-200">
+                  <div className="mx-[5.5%] my-[5.5%] min-h-0 flex-1">
+                    <div className="grid h-full w-full" style={{ gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))` }}>
+                      {currentCells.map((text, index) => (
+                        <div key={index} className="label-preview grid place-items-center border border-dashed border-slate-200 px-1 text-center text-slate-900" style={{ fontSize: `${fontSize * 0.42}px`, fontWeight: bold ? 700 : 400 }}>
+                          {text || <span className="text-[9px] font-normal text-slate-300">Vuota</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="pb-2 text-center text-[9px] tracking-wide text-slate-300">Le linee tratteggiate sono solo guide di anteprima</p>
+                </div>
+                <div className="mt-4 grid grid-cols-3 divide-x divide-slate-100 rounded-xl bg-slate-50 py-3 text-center">
+                  <Metric label="Etichette" value={printLabels.length} />
+                  <Metric label="Fogli A4" value={sheetCount} />
+                  <Metric label="Celle libere" value={remaining} />
+                </div>
+                {validated.some(item => item.errors.length) && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{validated.filter(item => item.errors.length).length} righe da correggere: non saranno incluse nell'anteprima.</p>}
+              </section>
+              <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-500">
+                <p className="font-semibold text-slate-700">Suggerimento di stampa</p>
+                <p className="mt-1">Mantieni in Excel la scala e i margini impostati nel file; non selezionare “Adatta foglio a una pagina”. Prova l'allineamento su carta normale prima di usare le etichette adesive.</p>
+              </div>
+            </aside>
+          </div>
+          {toast && <div role="status" className={`fixed bottom-5 right-5 z-50 max-w-sm rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.kind === "success" ? "bg-emerald-700" : toast.kind === "warning" ? "bg-amber-700" : "bg-slate-900"}`}>{toast.message}</div>}
+        </main>
+      );
+    }
+
+    function Toggle({ label, checked, onChange }) {
+      return (
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-700">
+          <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className={`relative h-6 w-11 rounded-full transition ${checked ? "bg-indigo-600" : "bg-slate-300"}`}>
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`}></span>
+          </button>{label}
+        </label>
+      );
+    }
+
+    function Metric({ label, value }) {
+      return <div><p className="text-lg font-bold text-slate-900">{value}</p><p className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">{label}</p></div>;
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
