@@ -47,27 +47,53 @@
       { key: "line1", label: "Riga 1", hint: "Testo principale" },
       { key: "line2", label: "Riga 2", hint: "Testo secondario" },
       { key: "line3", label: "Riga 3", hint: "Codice, lotto o note" },
+      { key: "line4", label: "Riga 4", hint: "Testo aggiuntivo" },
       { key: "qty", label: "Quantità", hint: "Copie richieste" }
     ];
+    const lineFields = fields.filter(field => field.key !== "qty");
+    const mmToColumnWidth = mm => mm * 96 / 25.4 / 7;
+    const mmToRowHeight = mm => mm * 72 / 25.4;
     const layouts = {
-      "2x4": { columns: 2, rows: 4, capacity: 8, columnWidth: 52, rowHeight: 209.1 },
-      "1x2": { columns: 1, rows: 2, capacity: 2, columnWidth: 104, rowHeight: 418.2 }
+      "2x4": { columns: 2, rows: 4, capacity: 8, columnWidth: 52, rowHeight: 209.1, labelWidthMm: 52 * 7 * 25.4 / 96, labelHeightMm: 209.1 * 25.4 / 72 },
+      "1x2": { columns: 1, rows: 2, capacity: 2, columnWidth: 104, rowHeight: 418.2, labelWidthMm: 104 * 7 * 25.4 / 96, labelHeightMm: 418.2 * 25.4 / 72 }
     };
-    const newRow = () => ({ line1: "", line2: "", line3: "", qty: 1 });
-    const emptyMapping = () => ({ line1: "", line2: "", line3: "", qty: "" });
+    const newRow = () => ({ line1: "", line2: "", line3: "", line4: "", qty: 1 });
+    const emptyMapping = () => ({ line1: "", line2: "", line3: "", line4: "", qty: "" });
     const headerKey = value => String(value ?? "").trim().toLocaleLowerCase("it")
       .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+    const measureContext = document.createElement("canvas").getContext("2d");
+    const fittedFontSize = (text, maxWidth, baseSize, unit) => {
+      if (!measureContext || !text || maxWidth <= 0) return baseSize;
+      measureContext.font = `${baseSize}${unit} "Aptos Narrow", "Arial Narrow", Arial, sans-serif`;
+      const measuredWidth = measureContext.measureText(text).width;
+      return measuredWidth > maxWidth ? Math.max(4, baseSize * maxWidth / measuredWidth) : baseSize;
+    };
+    const excelColumnName = index => {
+      let number = index + 1;
+      let name = "";
+      while (number > 0) {
+        const remainder = (number - 1) % 26;
+        name = String.fromCharCode(65 + remainder) + name;
+        number = Math.floor((number - 1) / 26);
+      }
+      return name;
+    };
 
     function App() {
       const [mode, setMode] = useState("manual");
       const [manualRows, setManualRows] = useState([newRow()]);
       const [layoutKey, setLayoutKey] = useState("2x4");
+      const [customColumns, setCustomColumns] = useState(2);
+      const [customRows, setCustomRows] = useState(4);
+      const [customLabelWidth, setCustomLabelWidth] = useState(52 * 7 * 25.4 / 96);
+      const [customLabelHeight, setCustomLabelHeight] = useState(209.1 * 25.4 / 72);
       const [startPosition, setStartPosition] = useState(1);
       const [darkMode, setDarkMode] = useState(() => localStorage.getItem("tico-theme") === "dark");
       const [installPrompt, setInstallPrompt] = useState(null);
       const [fontSize, setFontSize] = useState(45);
       const [uppercase, setUppercase] = useState(true);
       const [bold, setBold] = useState(true);
+      const [fitLines, setFitLines] = useState(false);
       const [page, setPage] = useState(0);
       const [toast, setToast] = useState(null);
       const [dragging, setDragging] = useState(false);
@@ -76,7 +102,17 @@
       const [sourceRows, setSourceRows] = useState([]);
       const [mapping, setMapping] = useState(emptyMapping);
       const [importedRows, setImportedRows] = useState([]);
-      const layout = layouts[layoutKey];
+      const layout = layoutKey === "custom" ? {
+        columns: customColumns,
+        rows: customRows,
+        capacity: customColumns * customRows,
+        columnWidth: mmToColumnWidth(customLabelWidth),
+        rowHeight: mmToRowHeight(customLabelHeight),
+        labelWidthMm: customLabelWidth,
+        labelHeightMm: customLabelHeight
+      } : layouts[layoutKey];
+      const layoutExceedsA4 = layout.columns * layout.labelWidthMm * 0.95 + 10 > 210
+        || layout.rows * layout.labelHeightMm * 0.95 + 10 > 297;
       const fileInput = useRef(null);
       const activeRows = mode === "manual" ? manualRows : importedRows;
 
@@ -89,7 +125,7 @@
       const validated = useMemo(() => activeRows.map((row, index) => {
         const quantity = String(row.qty ?? "").trim();
         const count = Number(quantity);
-        const hasText = [row.line1, row.line2, row.line3].some(value => String(value ?? "").trim());
+        const hasText = lineFields.some(field => String(row[field.key] ?? "").trim());
         const errors = [];
         if (!quantity) errors.push("Quantità mancante");
         else if (!Number.isInteger(count) || count < 1) errors.push("Inserisci una quantità intera maggiore di zero");
@@ -98,18 +134,18 @@
       }), [activeRows]);
       const printLabels = useMemo(() => validated.flatMap(item => {
         if (!item.count) return [];
-        const lines = [item.row.line1, item.row.line2, item.row.line3]
-          .map(value => String(value ?? "").trim()).filter(Boolean);
-        const text = lines.join("\n");
-        const finalText = uppercase ? text.toLocaleUpperCase("it") : text;
-        return Array.from({ length: item.count }, () => finalText);
+        const lines = lineFields.flatMap(field => String(item.row[field.key] ?? "").split(/\r?\n/))
+          .map(value => value.trim()).filter(Boolean)
+          .map(value => uppercase ? value.toLocaleUpperCase("it") : value);
+        const label = { lines, text: lines.join("\n") };
+        return Array.from({ length: item.count }, () => label);
       }), [validated, uppercase]);
       const offset = Math.max(0, Math.min(layout.capacity - 1, Number(startPosition) - 1 || 0));
       const sheetCount = printLabels.length ? Math.ceil((printLabels.length + offset) / layout.capacity) : 0;
       const remaining = sheetCount ? (layout.capacity - ((printLabels.length + offset) % layout.capacity)) % layout.capacity : 0;
       const pages = useMemo(() => {
         if (!printLabels.length) return [];
-        const cells = Array(offset).fill("");
+        const cells = Array(offset).fill(null);
         cells.push(...printLabels);
         return Array.from({ length: Math.ceil(cells.length / layout.capacity) }, (_, index) =>
           Array.from({ length: layout.capacity }, (_, cellIndex) => cells[index * layout.capacity + cellIndex] ?? ""));
@@ -160,6 +196,7 @@
           line1: ["riga1", "testoprincipale", "principale", "titolo", "nome", "etichetta"],
           line2: ["riga2", "testosecondario", "sottotitolo", "secondario"],
           line3: ["riga3", "codice", "lotto", "note"],
+          line4: ["riga4", "testoaggiuntivo", "rigaquattro"],
           qty: ["quantita", "qta", "copie", "pezzi", "qty", "quantity"]
         };
         const result = emptyMapping();
@@ -169,7 +206,7 @@
         });
         columnNames.forEach((_, index) => {
           if (Object.values(result).includes(String(index))) return;
-          const target = ["line1", "line2", "line3", "qty"].find(key => !result[key]);
+          const target = ["line1", "line2", "line3", "line4", "qty"].find(key => !result[key]);
           if (target) result[target] = String(index);
         });
         return result;
@@ -215,6 +252,7 @@
           line1: mapping.line1 === "" ? "" : String(source[Number(mapping.line1)] ?? ""),
           line2: mapping.line2 === "" ? "" : String(source[Number(mapping.line2)] ?? ""),
           line3: mapping.line3 === "" ? "" : String(source[Number(mapping.line3)] ?? ""),
+          line4: mapping.line4 === "" ? "" : String(source[Number(mapping.line4)] ?? ""),
           qty: mapping.qty === "" ? "" : String(source[Number(mapping.qty)] ?? "").trim()
         }));
         setImportedRows(mappedRows);
@@ -225,11 +263,11 @@
         try {
           const workbook = new ExcelJS.Workbook();
           const sheet = workbook.addWorksheet("Esempio");
-          sheet.addRow(["Riga 1", "Riga 2", "Riga 3", "Quantità"]);
-          sheet.addRow(["KIT PLANNING", "BIMBY", "Lotto 2026", 2]);
-          sheet.addRow(["ETICHETTA ESEMPIO", "Sottotitolo", "", 1]);
+          sheet.addRow(["Riga 1", "Riga 2", "Riga 3", "Riga 4", "Quantità"]);
+          sheet.addRow(["KIT PLANNING", "BIMBY", "Lotto 2026", "Edizione speciale", 2]);
+          sheet.addRow(["ETICHETTA ESEMPIO", "Sottotitolo", "", "", 1]);
           sheet.getRow(1).font = { bold: true };
-          sheet.columns = [{ width: 28 }, { width: 24 }, { width: 24 }, { width: 14 }];
+          sheet.columns = [{ width: 28 }, { width: 24 }, { width: 24 }, { width: 24 }, { width: 14 }];
           const buffer = await workbook.xlsx.writeBuffer();
           saveFile(buffer, "Modello_importazione_etichette.xlsx",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -256,6 +294,10 @@
           notify("Aggiungi almeno un'etichetta valida prima di esportare.");
           return;
         }
+        if (layoutExceedsA4) {
+          notify("Le dimensioni impostate superano l'area stampabile A4 al 95%. Riduci le dimensioni o il numero di etichette per riga/colonna.");
+          return;
+        }
         const invalidCount = validated.filter(item => item.errors.length).length;
         if (invalidCount) {
           notify(`Correggi le ${invalidCount} righe non valide prima di esportare.`);
@@ -270,16 +312,30 @@
             key: String.fromCharCode(65 + index),
             width: layout.columnWidth
           }));
-          const cells = Array(offset).fill("");
+          const cells = Array(offset).fill(null);
           cells.push(...printLabels);
           const rowCount = sheetCount * layout.rows;
           for (let rowNumber = 1; rowNumber <= rowCount; rowNumber++) {
             const row = sheet.getRow(rowNumber);
             row.height = layout.rowHeight;
             for (let col = 1; col <= layout.columns; col++) {
-              const value = cells[(rowNumber - 1) * layout.columns + col - 1] ?? "";
+              const label = cells[(rowNumber - 1) * layout.columns + col - 1];
               const cell = row.getCell(col);
-              cell.value = value;
+              cell.value = label
+                ? fitLines
+                  ? {
+                    richText: label.lines.map((line, index) => ({
+                      text: line + (index < label.lines.length - 1 ? "\n" : ""),
+                      font: {
+                        name: "Aptos Narrow",
+                        size: fittedFontSize(line, layout.columnWidth * 7 * 0.9, Number(fontSize), "pt"),
+                        bold,
+                        color: { argb: "FF000000" }
+                      }
+                    }))
+                  }
+                  : label.text
+                : "";
               cell.font = { name: "Aptos Narrow", size: Number(fontSize), bold, color: { argb: "FF000000" } };
               cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
               cell.border = {};
@@ -293,7 +349,7 @@
             fitToPage: false,
             horizontalCentered: true,
             showGridLines: false,
-            printArea: `A1:${String.fromCharCode(64 + layout.columns)}${rowCount}`,
+            printArea: `A1:${excelColumnName(layout.columns - 1)}${rowCount}`,
             margins: { top: 0.19685, bottom: 0.19685, left: 0.19685, right: 0.19685, header: 0.19685, footer: 0.19685 }
           };
           const buffer = await workbook.xlsx.writeBuffer();
@@ -318,9 +374,9 @@
         setInstallPrompt(null);
       };
 
-      const currentCells = pages[page] || Array(layout.capacity).fill("");
+      const currentCells = pages[page] || Array(layout.capacity).fill(null);
       const renderRowEditor = (row, index) => (
-        <div key={index} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1.3fr_1.2fr_1.2fr_105px_80px] md:items-end">
+        <div key={index} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1.2fr_1.2fr_1.2fr_1.2fr_105px_80px] md:items-end">
           {fields.map(field => (
             <label key={field.key} className="block min-w-0">
               <span className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-600">
@@ -333,7 +389,7 @@
                 value={row[field.key] ?? ""}
                 onChange={event => patchRow(index, field.key, event.target.value)}
                 placeholder={field.key === "qty" ? "1" : "Scrivi il testo…"}
-                className={`w-full rounded-lg border px-3 py-2.5 text-sm tabular-nums outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 ${validated[index]?.errors.length && (field.key === "qty" || ![row.line1,row.line2,row.line3].some(v=>String(v??"").trim())) ? "border-amber-300 bg-amber-50/40" : "border-slate-200 bg-white"}`}
+                className={`w-full rounded-lg border px-3 py-2.5 text-sm tabular-nums outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 ${validated[index]?.errors.length && (field.key === "qty" || !lineFields.some(lineField => String(row[lineField.key] ?? "").trim())) ? "border-amber-300 bg-amber-50/40" : "border-slate-200 bg-white"}`}
               />
             </label>
           ))}
@@ -342,7 +398,7 @@
             <button type="button" onClick={() => deleteRow(index)} title="Elimina riga" aria-label="Elimina riga" className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600">×</button>
           </div>
           {validated[index]?.errors.length > 0 && (
-            <p className="text-xs text-amber-700 md:col-span-5">{validated[index].errors.join(" · ")}</p>
+            <p className="text-xs text-amber-700 md:col-span-6">{validated[index].errors.join(" · ")}</p>
           )}
         </div>
       );
@@ -450,7 +506,7 @@
                   <div><h2 className="font-bold">Impostazioni etichetta</h2><p className="mt-0.5 text-xs text-slate-500">Le impostazioni si applicano a tutte le etichette.</p></div>
                   <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{fontSize} pt</span>
                 </div>
-                <div className="grid gap-5 md:grid-cols-[1fr_auto_auto_auto_auto] md:items-center">
+                <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-[1.4fr_auto_auto_auto_auto_auto] xl:items-center">
                   <label className="text-sm font-medium text-slate-700">Dimensione font
                     <div className="mt-2 flex items-center gap-3">
                       <input aria-label="Dimensione font" type="range" min="8" max="96" value={fontSize} onChange={e => setFontSize(Number(e.target.value))} className="w-full accent-indigo-600" />
@@ -461,6 +517,7 @@
                     <select value={layoutKey} onChange={e => setLayoutKey(e.target.value)} className="mt-2 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
                       <option value="2x4">2 × 4 (8 etichette)</option>
                       <option value="1x2">1 × 2 (2 etichette)</option>
+                      <option value="custom">Formato personalizzato</option>
                     </select>
                   </label>
                   <label className="text-sm font-medium text-slate-700">Posizione di partenza
@@ -470,7 +527,26 @@
                   </label>
                   <Toggle label="Tutto maiuscolo" checked={uppercase} onChange={setUppercase} />
                   <Toggle label="Grassetto" checked={bold} onChange={setBold} />
+                  <Toggle label="Adatta ogni riga alla larghezza" checked={fitLines} onChange={setFitLines} />
                 </div>
+                {fitLines && <p className="mt-3 text-xs text-slate-500">La dimensione viene regolata separatamente per ogni riga di testo, sia nell'anteprima sia nel file Excel.</p>}
+                {layoutKey === "custom" && (
+                  <div className="mt-5 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <label className="text-sm font-medium text-slate-700">Colonne
+                      <input type="number" min="1" max="4" step="1" value={customColumns} onChange={e => setCustomColumns(Math.max(1, Math.min(4, Number(e.target.value) || 1)))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                    </label>
+                    <label className="text-sm font-medium text-slate-700">Righe per foglio
+                      <input type="number" min="1" max="8" step="1" value={customRows} onChange={e => setCustomRows(Math.max(1, Math.min(8, Number(e.target.value) || 1)))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                    </label>
+                    <label className="text-sm font-medium text-slate-700">Larghezza etichetta (mm)
+                      <input type="number" min="10" max="210" step="0.1" value={customLabelWidth} onChange={e => setCustomLabelWidth(Math.max(10, Math.min(210, Number(e.target.value) || 10)))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                    </label>
+                    <label className="text-sm font-medium text-slate-700">Altezza etichetta (mm)
+                      <input type="number" min="10" max="297" step="0.1" value={customLabelHeight} onChange={e => setCustomLabelHeight(Math.max(10, Math.min(297, Number(e.target.value) || 10)))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                    </label>
+                    {layoutExceedsA4 && <p className="text-xs font-medium text-amber-700 sm:col-span-2 xl:col-span-4">La griglia supera l'area stampabile A4 al 95%. Riduci le dimensioni o il numero di etichette per riga/colonna.</p>}
+                  </div>
+                )}
               </section>
 
               <div className="flex flex-col gap-3 rounded-2xl bg-indigo-950 p-4 text-white shadow-lg shadow-indigo-100 sm:flex-row sm:items-center sm:justify-between sm:p-5">
@@ -491,18 +567,26 @@
                     </div>
                   </div>
                 </div>
-                <div className="mx-auto flex aspect-[210/297] w-full max-w-[330px] flex-col bg-white shadow-[0_4px_20px_rgba(15,23,42,0.12)] ring-1 ring-slate-200">
-                  <div className="mx-[5.5%] my-[5.5%] min-h-0 flex-1">
-                    <div className="grid h-full w-full" style={{ gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))` }}>
-                      {currentCells.map((text, index) => (
-                        <div key={index} className="label-preview grid place-items-center border border-dashed border-slate-200 px-1 text-center text-slate-900" style={{ fontSize: `${fontSize * 0.42}px`, fontWeight: bold ? 700 : 400 }}>
-                          {text || <span className="text-[9px] font-normal text-slate-300">Vuota</span>}
-                        </div>
-                      ))}
-                    </div>
+                <div className="relative mx-auto aspect-[210/297] w-full max-w-[330px] overflow-hidden bg-white shadow-[0_4px_20px_rgba(15,23,42,0.12)] ring-1 ring-slate-200">
+                  <div className="absolute grid" style={{
+                    left: "50%",
+                    top: "50%",
+                    width: `${Math.min(100, layout.columns * layout.labelWidthMm / 210 * 100)}%`,
+                    height: `${Math.min(100, layout.rows * layout.labelHeightMm / 297 * 100)}%`,
+                    transform: "translate(-50%, -50%)",
+                    gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
+                    gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))`
+                  }}>
+                    {currentCells.map((label, index) => (
+                      <div key={index} className="label-preview grid place-items-center border border-dashed border-slate-200 px-1 text-center text-slate-900" style={{ fontSize: `${fontSize * 0.42}px`, fontWeight: bold ? 700 : 400 }}>
+                        {!label ? <span className="text-[9px] font-normal text-slate-300">Vuota</span> : fitLines ? label.lines.map((line, lineIndex) => (
+                          <span key={lineIndex} className="block whitespace-nowrap" style={{ fontSize: `${fittedFontSize(line, Math.max(8, 330 * layout.labelWidthMm / 210 - 8), fontSize * 0.42, "px")}px` }}>{line}</span>
+                        )) : label.text}
+                      </div>
+                    ))}
                   </div>
-                  <p className="pb-2 text-center text-[9px] tracking-wide text-slate-300">Le linee tratteggiate sono solo guide di anteprima</p>
                 </div>
+                <p className="mt-1 text-center text-[9px] tracking-wide text-slate-400">Le linee tratteggiate sono solo guide di anteprima</p>
                 <div className="mt-4 grid grid-cols-3 divide-x divide-slate-100 rounded-xl bg-slate-50 py-3 text-center">
                   <Metric label="Etichette" value={printLabels.length} />
                   <Metric label="Fogli A4" value={sheetCount} />
