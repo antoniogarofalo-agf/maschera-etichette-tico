@@ -59,7 +59,27 @@
       "2x4": { columns: 2, rows: 4, capacity: 8, columnWidth: 52, rowHeight: 209.1, labelWidthMm: (52 * 7 + 5) * 25.4 / 96 * printScale, labelHeightMm: 209.1 * 25.4 / 72 * printScale },
       "1x2": { columns: 1, rows: 2, capacity: 2, columnWidth: 104, rowHeight: 418.2, labelWidthMm: (104 * 7 + 5) * 25.4 / 96 * printScale, labelHeightMm: 418.2 * 25.4 / 72 * printScale }
     };
-    const newRow = () => ({ line1: "", line2: "", line3: "", line4: "", qty: 1 });
+    const emptyLineStyles = () => ({});
+    const cloneLineStyles = styles => {
+      const next = {};
+      lineFields.forEach(field => {
+        if (styles?.[field.key]) next[field.key] = { ...styles[field.key] };
+      });
+      return next;
+    };
+    const clampFontSize = (value, fallback) => {
+      if (value === "" || value === null || value === undefined) return fallback;
+      const num = Number(value);
+      return Number.isFinite(num) ? Math.max(8, Math.min(96, num)) : fallback;
+    };
+    const newRow = (lineStyles = {}) => ({
+      line1: "",
+      line2: "",
+      line3: "",
+      line4: "",
+      qty: 1,
+      lineStyles: cloneLineStyles(lineStyles)
+    });
     const emptyMapping = () => ({ line1: "", line2: "", line3: "", line4: "", qty: "" });
     const headerKey = value => String(value ?? "").trim().toLocaleLowerCase("it")
       .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
@@ -96,6 +116,8 @@
       const [uppercase, setUppercase] = useState(true);
       const [bold, setBold] = useState(true);
       const [fitLines, setFitLines] = useState(false);
+      const [perLineStyling, setPerLineStyling] = useState(false);
+      const [importBatchStyles, setImportBatchStyles] = useState(emptyLineStyles);
       const [page, setPage] = useState(0);
       const [toast, setToast] = useState(null);
       const [dragging, setDragging] = useState(false);
@@ -136,12 +158,26 @@
       }), [activeRows]);
       const printLabels = useMemo(() => validated.flatMap(item => {
         if (!item.count) return [];
-        const lines = lineFields.flatMap(field => String(item.row[field.key] ?? "").split(/\r?\n/))
-          .map(value => value.trim()).filter(Boolean)
-          .map(value => uppercase ? value.toLocaleUpperCase("it") : value);
-        const label = { lines, text: lines.join("\n") };
+        const globalFontSize = clampFontSize(fontSize, 45);
+        const lines = lineFields.flatMap(field => {
+          const fieldStyle = item.row.lineStyles?.[field.key];
+          const lineFontSize = perLineStyling
+            ? clampFontSize(fieldStyle?.fontSize, globalFontSize)
+            : globalFontSize;
+          const lineFit = perLineStyling && typeof fieldStyle?.fit === "boolean"
+            ? fieldStyle.fit
+            : fitLines;
+          return String(item.row[field.key] ?? "").split(/\r?\n/)
+            .map(value => value.trim()).filter(Boolean)
+            .map(value => ({
+              text: uppercase ? value.toLocaleUpperCase("it") : value,
+              fontSize: lineFontSize,
+              fit: lineFit
+            }));
+        });
+        const label = { lines, text: lines.map(line => line.text).join("\n") };
         return Array.from({ length: item.count }, () => label);
-      }), [validated, uppercase]);
+      }), [validated, uppercase, perLineStyling, fontSize, fitLines]);
       const offset = Math.max(0, Math.min(layout.capacity - 1, Number(startPosition) - 1 || 0));
       const sheetCount = printLabels.length ? Math.ceil((printLabels.length + offset) / layout.capacity) : 0;
       const remaining = sheetCount ? (layout.capacity - ((printLabels.length + offset) % layout.capacity)) % layout.capacity : 0;
@@ -175,8 +211,15 @@
         window.addEventListener("beforeinstallprompt", handleInstallPrompt);
         window.addEventListener("appinstalled", handleInstalled);
         if ("serviceWorker" in navigator && /^https?:$/.test(window.location.protocol)) {
-          navigator.serviceWorker.register("./service-worker.js")
-            .catch(error => console.error("Registrazione app web non riuscita:", error));
+          const isLocalPreview = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+          if (isLocalPreview) {
+            navigator.serviceWorker.getRegistrations()
+              .then(registrations => Promise.all(registrations.map(registration => registration.unregister())))
+              .catch(() => {});
+          } else {
+            navigator.serviceWorker.register("./service-worker.js")
+              .catch(error => console.error("Registrazione app web non riuscita:", error));
+          }
         }
         return () => {
           window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
@@ -186,12 +229,80 @@
 
       const patchRow = (index, key, value) => updateRows(rows =>
         rows.map((row, rowIndex) => rowIndex === index ? { ...row, [key]: value } : row));
-      const addRow = () => updateRows(rows => [...rows, newRow()]);
+      const patchLineStyle = (index, fieldKey, prop, value) => updateRows(rows =>
+        rows.map((row, rowIndex) => {
+          if (rowIndex !== index) return row;
+          const currentStyles = cloneLineStyles(row.lineStyles);
+          const currentField = { ...(currentStyles[fieldKey] || {}) };
+          currentField[prop] = value;
+          currentStyles[fieldKey] = currentField;
+          return { ...row, lineStyles: currentStyles };
+        }));
+      const normalizeLineFontSize = (index, fieldKey, rawValue) => {
+        const nextValue = rawValue === "" ? null : clampFontSize(rawValue, clampFontSize(fontSize, 45));
+        patchLineStyle(index, fieldKey, "fontSize", nextValue);
+      };
+      const addRow = () => updateRows(rows => [...rows, newRow(mode === "import" ? importBatchStyles : {})]);
       const duplicateRow = index => updateRows(rows => {
-        const copy = { ...rows[index] };
+        const copy = { ...rows[index], lineStyles: cloneLineStyles(rows[index].lineStyles) };
         return [...rows.slice(0, index + 1), copy, ...rows.slice(index + 1)];
       });
       const deleteRow = index => updateRows(rows => rows.filter((_, rowIndex) => rowIndex !== index));
+      const applyBatchLineStyle = (fieldKey, prop, value) => {
+        setImportBatchStyles(prev => ({
+          ...prev,
+          [fieldKey]: { ...(prev[fieldKey] || {}), [prop]: value }
+        }));
+        setImportedRows(rows => rows.map(row => {
+          const currentStyles = cloneLineStyles(row.lineStyles);
+          const currentField = { ...(currentStyles[fieldKey] || {}) };
+          currentField[prop] = value;
+          currentStyles[fieldKey] = currentField;
+          return { ...row, lineStyles: currentStyles };
+        }));
+      };
+      const normalizeBatchFontSize = (fieldKey, rawValue) => {
+        const nextValue = rawValue === "" ? null : clampFontSize(rawValue, clampFontSize(fontSize, 45));
+        applyBatchLineStyle(fieldKey, "fontSize", nextValue);
+      };
+      const resetBatchLineStyle = fieldKey => {
+        setImportBatchStyles(prev => {
+          const next = cloneLineStyles(prev);
+          delete next[fieldKey];
+          return next;
+        });
+        setImportedRows(rows => rows.map(row => {
+          const currentStyles = cloneLineStyles(row.lineStyles);
+          delete currentStyles[fieldKey];
+          return { ...row, lineStyles: currentStyles };
+        }));
+      };
+      const getBatchLineSummary = fieldKey => {
+        if (!importedRows.length) return { fontValue: "", fontMixed: false, fitValue: fitLines, fitMixed: false, isDefault: true };
+        const fontValues = importedRows.map(row => {
+          const val = row.lineStyles?.[fieldKey]?.fontSize;
+          return val === undefined ? null : val;
+        });
+        const firstFont = fontValues[0];
+        const fontMixed = fontValues.some(val => val !== firstFont);
+        const fitValues = importedRows.map(row => {
+          const val = row.lineStyles?.[fieldKey]?.fit;
+          return typeof val === "boolean" ? val : fitLines;
+        });
+        const firstFit = fitValues[0];
+        const fitMixed = fitValues.some(val => val !== firstFit);
+        const hasAnyOverride = importedRows.some(row => {
+          const st = row.lineStyles?.[fieldKey];
+          return st && (st.fontSize !== null && st.fontSize !== undefined || typeof st.fit === "boolean");
+        });
+        return {
+          fontValue: fontMixed || firstFont === null ? "" : firstFont,
+          fontMixed,
+          fitValue: firstFit,
+          fitMixed,
+          isDefault: !hasAnyOverride
+        };
+      };
 
       const inferMapping = columnNames => {
         const rules = {
@@ -240,6 +351,7 @@
           setSourceRows(dataRows);
           setMapping(inferMapping(columnNames));
           setFileName(file.name);
+          setImportBatchStyles(emptyLineStyles());
           setImportedRows(dataRows.map(() => ({ ...newRow(), qty: "" })));
           setMode("import");
           notify(`File caricato: ${dataRows.length} righe da mappare.`, "success");
@@ -250,12 +362,13 @@
       };
 
       const applyMapping = () => {
-        const mappedRows = sourceRows.map(source => ({
+        const mappedRows = sourceRows.map((source, index) => ({
           line1: mapping.line1 === "" ? "" : String(source[Number(mapping.line1)] ?? ""),
           line2: mapping.line2 === "" ? "" : String(source[Number(mapping.line2)] ?? ""),
           line3: mapping.line3 === "" ? "" : String(source[Number(mapping.line3)] ?? ""),
           line4: mapping.line4 === "" ? "" : String(source[Number(mapping.line4)] ?? ""),
-          qty: mapping.qty === "" ? "" : String(source[Number(mapping.qty)] ?? "").trim()
+          qty: mapping.qty === "" ? "" : String(source[Number(mapping.qty)] ?? "").trim(),
+          lineStyles: cloneLineStyles(importedRows[index]?.lineStyles || importBatchStyles)
         }));
         setImportedRows(mappedRows);
         notify("Mappatura applicata. Controlla i dati prima dell'esportazione.", "success");
@@ -336,14 +449,17 @@
                 ? cells[labelRowIndex * layout.columns + labelColumnIndex]
                 : null;
               const cell = row.getCell(col);
+              const useRichText = Boolean(label) && (perLineStyling || fitLines || label.lines.some(line => line.fit || line.fontSize !== Number(fontSize)));
               cell.value = label
-                ? fitLines
+                ? useRichText
                   ? {
                     richText: label.lines.map((line, index) => ({
-                      text: line + (index < label.lines.length - 1 ? "\n" : ""),
+                      text: line.text + (index < label.lines.length - 1 ? "\n" : ""),
                       font: {
                         name: "Aptos Narrow",
-                        size: fittedFontSize(line, contentColumnWidth * 7 * 0.95, Number(fontSize), "pt"),
+                        size: line.fit
+                          ? fittedFontSize(line.text, contentColumnWidth * 7 * 0.95, line.fontSize, "pt")
+                          : line.fontSize,
                         bold,
                         color: { argb: "FF000000" }
                       }
@@ -391,24 +507,68 @@
 
       const currentCells = pages[page] || Array(layout.capacity).fill(null);
       const renderRowEditor = (row, index) => (
-        <div key={index} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1.2fr_1.2fr_1.2fr_1.2fr_105px_80px] md:items-end">
-          {fields.map(field => (
-            <label key={field.key} className="block min-w-0">
-              <span className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-600">
-                <span>{field.label}</span><span className="font-normal text-slate-400">{field.hint}</span>
-              </span>
-              <input
-                type={field.key === "qty" ? "number" : "text"}
-                min={field.key === "qty" ? 1 : undefined}
-                step={field.key === "qty" ? 1 : undefined}
-                value={row[field.key] ?? ""}
-                onChange={event => patchRow(index, field.key, event.target.value)}
-                placeholder={field.key === "qty" ? "1" : "Scrivi il testo…"}
-                className={`w-full rounded-lg border px-3 py-2.5 text-sm tabular-nums outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 ${validated[index]?.errors.length && (field.key === "qty" || !lineFields.some(lineField => String(row[lineField.key] ?? "").trim())) ? "border-amber-300 bg-amber-50/40" : "border-slate-200 bg-white"}`}
-              />
-            </label>
-          ))}
-          <div className="flex items-center justify-end gap-1 pb-0.5">
+        <div key={index} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1.2fr_1.2fr_1.2fr_1.2fr_105px_80px] md:items-start">
+          {fields.map(field => {
+            const isLineField = field.key !== "qty";
+            const lineStyle = isLineField ? row.lineStyles?.[field.key] : null;
+            const rawFontValue = lineStyle?.fontSize === undefined || lineStyle?.fontSize === null ? "" : lineStyle.fontSize;
+            const effectiveFit = typeof lineStyle?.fit === "boolean" ? lineStyle.fit : fitLines;
+            return (
+              <div key={field.key} className="min-w-0">
+                <label className="block min-w-0">
+                  <span className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-600">
+                    <span>{field.label}</span><span className="font-normal text-slate-400">{field.hint}</span>
+                  </span>
+                  <input
+                    type={field.key === "qty" ? "number" : "text"}
+                    min={field.key === "qty" ? 1 : undefined}
+                    step={field.key === "qty" ? 1 : undefined}
+                    value={row[field.key] ?? ""}
+                    onChange={event => patchRow(index, field.key, event.target.value)}
+                    placeholder={field.key === "qty" ? "1" : "Scrivi il testo…"}
+                    className={`w-full rounded-lg border px-3 py-2.5 text-sm tabular-nums outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 ${validated[index]?.errors.length && (field.key === "qty" || !lineFields.some(lineField => String(row[lineField.key] ?? "").trim())) ? "border-amber-300 bg-amber-50/40" : "border-slate-200 bg-white"}`}
+                  />
+                </label>
+                {isLineField && perLineStyling && (
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs">
+                    <label className="flex items-center gap-1 text-slate-600" title={`Dimensione font ${field.label} (pt)`}>
+                      <span className="text-[11px] font-medium">Font</span>
+                      <input
+                        type="number"
+                        min="8"
+                        max="96"
+                        aria-label={`Dimensione font ${field.label} etichetta ${index + 1}`}
+                        value={rawFontValue}
+                        placeholder={String(fontSize)}
+                        onChange={event => patchLineStyle(index, field.key, "fontSize", event.target.value)}
+                        onBlur={event => normalizeLineFontSize(index, field.key, event.target.value)}
+                        onKeyDown={event => {
+                          if (event.target.value === "" && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+                            event.preventDefault();
+                            const step = event.key === "ArrowUp" ? 1 : -1;
+                            patchLineStyle(index, field.key, "fontSize", clampFontSize(Number(fontSize) + step, 45));
+                          }
+                        }}
+                        className="w-[52px] rounded border border-slate-200 bg-white px-1 py-0.5 text-center text-xs tabular-nums outline-none focus:border-indigo-400"
+                      />
+                      <span className="text-[11px] text-slate-400">pt</span>
+                    </label>
+                    <label className="flex cursor-pointer select-none items-center gap-1 text-[11px] font-medium text-slate-600">
+                      <input
+                        type="checkbox"
+                        aria-label={`Adatta alla larghezza ${field.label} etichetta ${index + 1}`}
+                        checked={effectiveFit}
+                        onChange={event => patchLineStyle(index, field.key, "fit", event.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-slate-300 accent-indigo-600"
+                      />
+                      <span>Adatta</span>
+                    </label>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <div className="flex items-center justify-end gap-1 pb-0.5 md:pt-6">
             <button type="button" onClick={() => duplicateRow(index)} title="Duplica riga" aria-label="Duplica riga" className="rounded-lg p-2 text-slate-500 hover:bg-indigo-50 hover:text-indigo-700">⧉</button>
             <button type="button" onClick={() => deleteRow(index)} title="Elimina riga" aria-label="Elimina riga" className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600">×</button>
           </div>
@@ -455,6 +615,7 @@
                 <div className="space-y-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                     <div><h2 className="text-lg font-bold">Etichette da stampare</h2><p className="mt-1 text-sm text-slate-500">Compila le righe e indica quante copie servono.</p></div>
+                    <Toggle label="Font e adattamento per singola riga" checked={perLineStyling} onChange={setPerLineStyling} />
                   </div>
                   <div className="space-y-3">{manualRows.map(renderRowEditor)}</div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -505,6 +666,70 @@
 
                   {importedRows.length > 0 && (
                     <div className="space-y-3">
+                      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <h3 className="font-semibold">Impostazioni collettive per riga</h3>
+                            <p className="text-xs text-slate-500">Modifica insieme dimensione font e adattamento per tutte le Righe 1, 2, 3 o 4 importate.</p>
+                          </div>
+                          <Toggle label="Attiva per singola riga" checked={perLineStyling} onChange={setPerLineStyling} />
+                        </div>
+                        {perLineStyling && (
+                          <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                            {lineFields.map((field, fieldIdx) => {
+                              const summary = getBatchLineSummary(field.key);
+                              return (
+                                <div key={field.key} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                                  <div className="mb-2 flex items-center justify-between gap-2">
+                                    <span className="text-xs font-bold text-slate-700">Tutte le Righe {fieldIdx + 1}</span>
+                                    {!summary.isDefault && (
+                                      <button
+                                        type="button"
+                                        onClick={() => resetBatchLineStyle(field.key)}
+                                        className="text-[11px] font-medium text-indigo-700 hover:underline"
+                                      >
+                                        Ripristina
+                                      </button>
+                                    )}
+                                  </div>
+                                  <div className="space-y-2">
+                                    <label className="flex items-center justify-between gap-2 text-xs text-slate-600">
+                                      <span>Font (pt)</span>
+                                      <input
+                                        type="number"
+                                        min="8"
+                                        max="96"
+                                        aria-label={`Dimensione font collettiva ${field.label}`}
+                                        value={summary.fontValue}
+                                        placeholder={summary.fontMixed ? "Misto" : String(fontSize)}
+                                        onChange={event => applyBatchLineStyle(field.key, "fontSize", event.target.value)}
+                                        onBlur={event => normalizeBatchFontSize(field.key, event.target.value)}
+                                        onKeyDown={event => {
+                                          if (event.target.value === "" && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+                                            event.preventDefault();
+                                            const step = event.key === "ArrowUp" ? 1 : -1;
+                                            applyBatchLineStyle(field.key, "fontSize", clampFontSize(Number(fontSize) + step, 45));
+                                          }
+                                        }}
+                                        className="w-[70px] rounded-lg border border-slate-200 bg-white px-2 py-1 text-center text-xs tabular-nums outline-none focus:border-indigo-400"
+                                      />
+                                    </label>
+                                    <label className="flex cursor-pointer select-none items-center justify-between gap-2 text-xs font-medium text-slate-600">
+                                      <span>Adatta {summary.fitMixed ? "(misto)" : ""}</span>
+                                      <IndeterminateCheckbox
+                                        ariaLabel={`Adatta alla larghezza collettivo ${field.label}`}
+                                        checked={summary.fitValue}
+                                        indeterminate={summary.fitMixed}
+                                        onChange={checked => applyBatchLineStyle(field.key, "fit", checked)}
+                                      />
+                                    </label>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
                       <div className="flex flex-wrap items-end justify-between gap-2">
                         <div><h3 className="text-base font-bold">Controlla i dati importati</h3><p className="mt-1 text-xs text-slate-500">I campi sono modificabili; correggi le righe evidenziate.</p></div>
                         <button onClick={addRow} className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">＋ Aggiungi riga</button>
@@ -543,8 +768,15 @@
                   <Toggle label="Tutto maiuscolo" checked={uppercase} onChange={setUppercase} />
                   <Toggle label="Grassetto" checked={bold} onChange={setBold} />
                   <Toggle label="Adatta ogni riga alla larghezza" checked={fitLines} onChange={setFitLines} />
+                  <Toggle label="Font e adattamento per singola riga" checked={perLineStyling} onChange={setPerLineStyling} />
                 </div>
-                {fitLines && <p className="mt-3 text-xs text-slate-500">La dimensione viene regolata separatamente per ogni riga di testo, sia nell'anteprima sia nel file Excel.</p>}
+                {(fitLines || perLineStyling) && (
+                  <p className="mt-3 text-xs text-slate-500">
+                    {perLineStyling
+                      ? "Modalità per singola riga attiva: puoi personalizzare font e adattamento per ogni riga (i valori globali restano predefiniti dove non specificato)."
+                      : "La dimensione viene regolata separatamente per ogni riga di testo, sia nell'anteprima sia nel file Excel."}
+                  </p>
+                )}
                 {layoutKey === "custom" && (
                   <div className="mt-5 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 xl:grid-cols-4">
                     <label className="text-sm font-medium text-slate-700">Colonne
@@ -593,10 +825,26 @@
                     gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))`
                   }}>
                     {currentCells.map((label, index) => (
-                      <div key={index} className="label-preview grid place-items-center border border-dashed border-slate-200 text-center text-slate-900" style={{ fontSize: `${fontSize * 0.42}px`, fontWeight: bold ? 700 : 400, padding: `${labelMarginMm * 330 / 210}px` }}>
-                        {!label ? <span className="text-[9px] font-normal text-slate-300">Vuota</span> : fitLines ? label.lines.map((line, lineIndex) => (
-                          <span key={lineIndex} className="block whitespace-nowrap" style={{ fontSize: `${fittedFontSize(line, Math.max(8, 330 * (layout.labelWidthMm - labelMarginMm * 2) / 210 - 2), fontSize * 0.42, "px")}px` }}>{line}</span>
-                        )) : label.text}
+                      <div key={index} className="label-preview grid place-items-center place-content-center border border-dashed border-slate-200 text-center text-slate-900" style={{ fontSize: `${fontSize * 0.42}px`, fontWeight: bold ? 700 : 400, padding: `${labelMarginMm * 330 / 210}px` }}>
+                        {!label ? <span className="text-[9px] font-normal text-slate-300">Vuota</span> : (perLineStyling || fitLines) ? (
+                          <div className="flex w-full flex-col items-center justify-center">
+                            {label.lines.map((line, lineIndex) => {
+                              const maxPreviewWidth = Math.max(8, 330 * (layout.labelWidthMm - labelMarginMm * 2) / 210 - 2);
+                              const lineSizePx = line.fit
+                                ? fittedFontSize(line.text, maxPreviewWidth, line.fontSize * 0.42, "px")
+                                : line.fontSize * 0.42;
+                              return (
+                                <span
+                                  key={lineIndex}
+                                  className={line.fit ? "block whitespace-nowrap" : "block w-full"}
+                                  style={{ fontSize: `${lineSizePx}px`, color: "#0f172a" }}
+                                >
+                                  {line.text}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        ) : label.text}
                       </div>
                     ))}
                   </div>
@@ -627,6 +875,23 @@
             <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`}></span>
           </button>{label}
         </label>
+      );
+    }
+
+    function IndeterminateCheckbox({ checked, indeterminate, onChange, ariaLabel }) {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (ref.current) ref.current.indeterminate = Boolean(indeterminate);
+      }, [indeterminate]);
+      return (
+        <input
+          ref={ref}
+          type="checkbox"
+          aria-label={ariaLabel}
+          checked={checked}
+          onChange={event => onChange(event.target.checked)}
+          className="h-3.5 w-3.5 rounded border-slate-300 accent-indigo-600"
+        />
       );
     }
 
