@@ -1,4 +1,4 @@
-const CACHE_NAME = "etichette-tico-shell-v5";
+const CACHE_NAME = "etichette-tico-shell-v8";
 const APP_SHELL = [
   "./",
   "./index.html",

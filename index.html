@@ -7,6 +7,9 @@
   <meta name="theme-color" content="#4f46e5" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./tico-icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -37,6 +40,14 @@
     body.dark-mode option { background: #172235; color: #e2e8f0; }
     body.dark-mode .label-preview { background: #fff; color: #0f172a; border-color: #cbd5e1; }
     body.dark-mode .label-preview span { color: #94a3b8; }
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      body, body.dark-mode { background: #fff !important; color: #000 !important; margin: 0 !important; padding: 0 !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .bancale-print-page { width: 210mm; height: 297mm; break-after: page; page-break-after: always; overflow: hidden; background: #fff; color: #000; }
+      .bancale-print-page:last-child { break-after: auto; page-break-after: auto; }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900">
@@ -48,7 +59,7 @@
       { key: "line2", label: "Riga 2", hint: "Testo secondario" },
       { key: "line3", label: "Riga 3", hint: "Codice, lotto o note" },
       { key: "line4", label: "Riga 4", hint: "Testo aggiuntivo" },
-      { key: "qty", label: "Quantità", hint: "Copie richieste" }
+      { key: "qty", label: "Quantità", hint: "Copie" }
     ];
     const lineFields = fields.filter(field => field.key !== "qty");
     const printScale = 0.95;
@@ -100,10 +111,101 @@
       }
       return name;
     };
+    const AGF_LOGO_DATA_URI = "data:image/png;base64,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";
+
+    const loadImageElement = src => new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+
+    const renderBancaleHeaderPngBase64 = async () => {
+      try {
+        if (document.fonts) {
+          await document.fonts.ready;
+          await Promise.allSettled([
+            document.fonts.load('400 13px "Roboto"'),
+            document.fonts.load('700 13px "Roboto"')
+          ]);
+        }
+      } catch {}
+      const scale = 2;
+      const canvas = document.createElement("canvas");
+      canvas.width = 1000 * scale;
+      canvas.height = 145 * scale;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return "";
+      ctx.scale(scale, scale);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, 1000, 145);
+
+      try {
+        const logoImg = await loadImageElement(AGF_LOGO_DATA_URI);
+        ctx.drawImage(logoImg, 28, 20, 282, 51);
+      } catch {}
+
+      ctx.textBaseline = "alphabetic";
+      ctx.font = '700 14px "Roboto", Arial, Helvetica, sans-serif';
+      ctx.fillStyle = "#e40032";
+      ctx.fillText("www.agfsolutions.it", 28, 104);
+      ctx.fillText("www.printvalue.it", 28, 123);
+
+      ctx.strokeStyle = "#b8bec8";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(342, 18);
+      ctx.lineTo(342, 126);
+      ctx.moveTo(730, 18);
+      ctx.lineTo(730, 126);
+      ctx.stroke();
+
+      const col2Lines = [
+        { bold: "Sede Legale:", rest: " Via del Tecchione, 36", y: 28 },
+        { bold: "", rest: "20098 Sesto Ulteriano - S. Giuliano Milanese (MI)", y: 45 },
+        { bold: "Sede Operativa:", rest: " Via del Tecchione, 36-36A", y: 63 },
+        { bold: "", rest: "20098 Sesto Ulteriano - S. Giuliano Milanese (MI)", y: 80 },
+        { bold: "", rest: "tel +39 02 99767901 | info@agfsolutions.it", y: 123 }
+      ];
+      ctx.fillStyle = "#64748b";
+      col2Lines.forEach(line => {
+        let x = 368;
+        if (line.bold) {
+          ctx.font = '700 12.5px "Roboto", Arial, Helvetica, sans-serif';
+          ctx.fillText(line.bold, x, line.y);
+          x += ctx.measureText(line.bold).width;
+        }
+        ctx.font = '400 12.5px "Roboto", Arial, Helvetica, sans-serif';
+        ctx.fillText(line.rest, x, line.y);
+      });
+
+      const col3Lines = [
+        { text: "AGF S.r.l. Unipersonale", y: 28, bold: true },
+        { text: "R.E.A. MI 266942", y: 45, bold: false },
+        { text: "C.F. e n. iscr. CCIAA 00535570154", y: 62, bold: false },
+        { text: "Partita IVA 00535570154", y: 79, bold: false },
+        { text: "amministrazione.agfiorin@pec-mail.it", y: 96, bold: false },
+        { text: "Capitale sociale: € 249.600,00 i.v.", y: 123, bold: false }
+      ];
+      col3Lines.forEach(line => {
+        ctx.font = `${line.bold ? "700" : "400"} 12.5px "Roboto", Arial, Helvetica, sans-serif`;
+        ctx.fillText(line.text, 754, line.y);
+      });
+
+      return canvas.toDataURL("image/png").split(",")[1];
+    };
 
     function App() {
       const [mode, setMode] = useState("manual");
       const [manualRows, setManualRows] = useState([newRow()]);
+      const [bancaleRows, setBancaleRows] = useState([newRow()]);
+      const [bancaleFormat, setBancaleFormat] = useState("A5");
+      const [bancaleIncludeHeader, setBancaleIncludeHeader] = useState(true);
+      const [bancaleFontSize, setBancaleFontSize] = useState(30);
+      const [bancaleUppercase, setBancaleUppercase] = useState(false);
+      const [bancaleBold, setBancaleBold] = useState(true);
+      const [bancaleFitLines, setBancaleFitLines] = useState(false);
+      const [bancaleStartPosition, setBancaleStartPosition] = useState(1);
       const [layoutKey, setLayoutKey] = useState("2x4");
       const [customColumns, setCustomColumns] = useState(2);
       const [customRows, setCustomRows] = useState(4);
@@ -111,6 +213,7 @@
       const [customLabelHeight, setCustomLabelHeight] = useState(209.1 * 25.4 / 72 * printScale);
       const [startPosition, setStartPosition] = useState(1);
       const [darkMode, setDarkMode] = useState(() => localStorage.getItem("tico-theme") === "dark");
+      const [darkLogoUri, setDarkLogoUri] = useState(null);
       const [installPrompt, setInstallPrompt] = useState(null);
       const [fontSize, setFontSize] = useState(45);
       const [uppercase, setUppercase] = useState(true);
@@ -138,14 +241,25 @@
       const layoutExceedsA4 = layout.columns * layout.labelWidthMm + 10 > 210
         || layout.rows * layout.labelHeightMm + 10 > 297;
       const fileInput = useRef(null);
-      const activeRows = mode === "manual" ? manualRows : importedRows;
+      const isBancale = mode === "bancale";
+      const activeLayout = isBancale
+        ? (bancaleFormat === "A5"
+          ? { columns: 1, rows: 2, capacity: 2, labelWidthMm: 210, labelHeightMm: 148.5 }
+          : { columns: 1, rows: 1, capacity: 1, labelWidthMm: 210, labelHeightMm: 297 })
+        : layout;
+      const activeFontSize = isBancale ? bancaleFontSize : fontSize;
+      const activeUppercase = isBancale ? bancaleUppercase : uppercase;
+      const activeBold = isBancale ? bancaleBold : bold;
+      const activeFitLines = isBancale ? bancaleFitLines : fitLines;
+      const activeStartPosition = isBancale ? (bancaleFormat === "A5" ? bancaleStartPosition : 1) : startPosition;
+      const activeRows = mode === "manual" ? manualRows : mode === "import" ? importedRows : bancaleRows;
 
       const notify = (message, kind = "error") => {
         setToast({ message, kind });
         window.setTimeout(() => setToast(null), 4200);
       };
 
-      const updateRows = mode === "manual" ? setManualRows : setImportedRows;
+      const updateRows = mode === "manual" ? setManualRows : mode === "import" ? setImportedRows : setBancaleRows;
       const validated = useMemo(() => activeRows.map((row, index) => {
         const quantity = String(row.qty ?? "").trim();
         const count = Number(quantity);
@@ -158,7 +272,7 @@
       }), [activeRows]);
       const printLabels = useMemo(() => validated.flatMap(item => {
         if (!item.count) return [];
-        const globalFontSize = clampFontSize(fontSize, 45);
+        const globalFontSize = clampFontSize(activeFontSize, isBancale ? 30 : 45);
         const lines = lineFields.flatMap(field => {
           const fieldStyle = item.row.lineStyles?.[field.key];
           const lineFontSize = perLineStyling
@@ -166,28 +280,28 @@
             : globalFontSize;
           const lineFit = perLineStyling && typeof fieldStyle?.fit === "boolean"
             ? fieldStyle.fit
-            : fitLines;
+            : activeFitLines;
           return String(item.row[field.key] ?? "").split(/\r?\n/)
             .map(value => value.trim()).filter(Boolean)
             .map(value => ({
-              text: uppercase ? value.toLocaleUpperCase("it") : value,
+              text: activeUppercase ? value.toLocaleUpperCase("it") : value,
               fontSize: lineFontSize,
               fit: lineFit
             }));
         });
         const label = { lines, text: lines.map(line => line.text).join("\n") };
         return Array.from({ length: item.count }, () => label);
-      }), [validated, uppercase, perLineStyling, fontSize, fitLines]);
-      const offset = Math.max(0, Math.min(layout.capacity - 1, Number(startPosition) - 1 || 0));
-      const sheetCount = printLabels.length ? Math.ceil((printLabels.length + offset) / layout.capacity) : 0;
-      const remaining = sheetCount ? (layout.capacity - ((printLabels.length + offset) % layout.capacity)) % layout.capacity : 0;
+      }), [validated, activeUppercase, perLineStyling, activeFontSize, activeFitLines, isBancale]);
+      const offset = Math.max(0, Math.min(activeLayout.capacity - 1, Number(activeStartPosition) - 1 || 0));
+      const sheetCount = printLabels.length ? Math.ceil((printLabels.length + offset) / activeLayout.capacity) : 0;
+      const remaining = sheetCount ? (activeLayout.capacity - ((printLabels.length + offset) % activeLayout.capacity)) % activeLayout.capacity : 0;
       const pages = useMemo(() => {
         if (!printLabels.length) return [];
         const cells = Array(offset).fill(null);
         cells.push(...printLabels);
-        return Array.from({ length: Math.ceil(cells.length / layout.capacity) }, (_, index) =>
-          Array.from({ length: layout.capacity }, (_, cellIndex) => cells[index * layout.capacity + cellIndex] ?? ""));
-      }, [printLabels, offset, layout.capacity]);
+        return Array.from({ length: Math.ceil(cells.length / activeLayout.capacity) }, (_, index) =>
+          Array.from({ length: activeLayout.capacity }, (_, cellIndex) => cells[index * activeLayout.capacity + cellIndex] ?? ""));
+      }, [printLabels, offset, activeLayout.capacity]);
 
       useEffect(() => {
         if (page >= pages.length) setPage(Math.max(0, pages.length - 1));
@@ -199,6 +313,30 @@
         document.body.classList.toggle("dark-mode", darkMode);
         localStorage.setItem("tico-theme", darkMode ? "dark" : "light");
       }, [darkMode]);
+      useEffect(() => {
+        let cancelled = false;
+        loadImageElement(AGF_LOGO_DATA_URI).then(img => {
+          if (cancelled) return;
+          const canvas = document.createElement("canvas");
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          ctx.drawImage(img, 0, 0);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const data = imageData.data;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3] > 0 && data[i] < 130 && (data[i] - data[i + 2]) < 25) {
+              data[i] = 241;
+              data[i + 1] = 245;
+              data[i + 2] = 249;
+            }
+          }
+          ctx.putImageData(imageData, 0, 0);
+          setDarkLogoUri(canvas.toDataURL("image/png"));
+        }).catch(() => {});
+        return () => { cancelled = true; };
+      }, []);
       useEffect(() => {
         const handleInstallPrompt = event => {
           event.preventDefault();
@@ -239,7 +377,7 @@
           return { ...row, lineStyles: currentStyles };
         }));
       const normalizeLineFontSize = (index, fieldKey, rawValue) => {
-        const nextValue = rawValue === "" ? null : clampFontSize(rawValue, clampFontSize(fontSize, 45));
+        const nextValue = rawValue === "" ? null : clampFontSize(rawValue, clampFontSize(activeFontSize, isBancale ? 30 : 45));
         patchLineStyle(index, fieldKey, "fontSize", nextValue);
       };
       const addRow = () => updateRows(rows => [...rows, newRow(mode === "import" ? importBatchStyles : {})]);
@@ -493,6 +631,133 @@
         }
       };
 
+      const exportBancaleWorkbook = async () => {
+        if (!printLabels.length) {
+          notify("Aggiungi almeno un'etichetta valida prima di esportare.");
+          return;
+        }
+        const invalidCount = validated.filter(item => item.errors.length).length;
+        if (invalidCount) {
+          notify(`Correggi le ${invalidCount} righe non valide prima di esportare.`);
+          return;
+        }
+        try {
+          const workbook = new ExcelJS.Workbook();
+          const sheet = workbook.addWorksheet("Bancale", {
+            views: [{ showGridLines: false }]
+          });
+          const isA5 = bancaleFormat === "A5";
+          const slotsPerPage = isA5 ? 2 : 1;
+          const headerHeight = isA5 ? 88 : 104;
+          const bodyHeight = isA5 ? 304 : 676;
+          const spacerHeight = isA5 ? 10 : 20;
+          const bodyWidthPx = 710;
+          sheet.columns = [{ key: "A", width: 104 }];
+
+          let headerImageId = null;
+          if (bancaleIncludeHeader) {
+            const headerBase64 = await renderBancaleHeaderPngBase64();
+            if (headerBase64) {
+              headerImageId = workbook.addImage({ base64: headerBase64, extension: "png" });
+            }
+          }
+
+          const cells = Array(offset).fill(null);
+          cells.push(...printLabels);
+          const totalSlots = sheetCount * slotsPerPage;
+          for (let slotIndex = 0; slotIndex < totalSlots; slotIndex++) {
+            const label = cells[slotIndex] || null;
+            const headerRowNumber = slotIndex * 3 + 1;
+            const bodyRowNumber = slotIndex * 3 + 2;
+            const spacerRowNumber = slotIndex * 3 + 3;
+            const headerRow = sheet.getRow(headerRowNumber);
+            const bodyRow = sheet.getRow(bodyRowNumber);
+            const spacerRow = sheet.getRow(spacerRowNumber);
+            headerRow.height = headerHeight;
+            bodyRow.height = bodyHeight;
+            spacerRow.height = spacerHeight;
+
+            if (label && headerImageId !== null) {
+              sheet.addImage(headerImageId, {
+                tl: { col: 0.01, row: headerRowNumber - 1 + 0.05 },
+                ext: { width: 710, height: 103 }
+              });
+            }
+
+            const bodyCell = bodyRow.getCell(1);
+            if (label) {
+              bodyCell.value = {
+                richText: label.lines.flatMap((line, idx) => {
+                  const sizePt = line.fit
+                    ? fittedFontSize(line.text, bodyWidthPx * 0.92, line.fontSize, "pt")
+                    : line.fontSize;
+                  const runs = [{
+                    text: line.text,
+                    font: {
+                      name: "Arial",
+                      size: sizePt,
+                      bold: activeBold,
+                      color: { argb: "FF0F172A" }
+                    }
+                  }];
+                  if (idx < label.lines.length - 1) {
+                    runs.push({
+                      text: "\n\n",
+                      font: {
+                        name: "Arial",
+                        size: Math.max(8, Math.round(sizePt * 0.45)),
+                        bold: false,
+                        color: { argb: "FF0F172A" }
+                      }
+                    });
+                  }
+                  return runs;
+                })
+              };
+            } else {
+              bodyCell.value = "";
+            }
+            bodyCell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+
+            if ((slotIndex + 1) % slotsPerPage === 0 && slotIndex < totalSlots - 1) {
+              spacerRow.addPageBreak();
+            }
+          }
+
+          sheet.pageSetup = {
+            paperSize: 9,
+            orientation: "portrait",
+            scale: 100,
+            fitToPage: false,
+            horizontalCentered: true,
+            verticalCentered: true,
+            showGridLines: false,
+            printArea: `A1:A${totalSlots * 3}`,
+            margins: { top: 0.25, bottom: 0.25, left: 0.25, right: 0.25, header: 0.1, footer: 0.1 }
+          };
+          const buffer = await workbook.xlsx.writeBuffer();
+          saveFile(buffer, `ETICHETTE_BANCALE_${bancaleFormat}.xlsx`,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+          notify(`File Excel Bancale ${bancaleFormat} pronto per la stampa.`, "success");
+        } catch (error) {
+          console.error(error);
+          notify("Esportazione Bancale non riuscita. Riprova o controlla il browser.");
+        }
+      };
+
+      const printBancale = () => {
+        if (!printLabels.length) {
+          notify("Aggiungi almeno un'etichetta valida prima di stampare.");
+          return;
+        }
+        const invalidCount = validated.filter(item => item.errors.length).length;
+        if (invalidCount) {
+          notify(`Correggi le ${invalidCount} righe non valide prima di stampare.`);
+          return;
+        }
+        window.print();
+      };
+
       const handleDrop = event => {
         event.preventDefault();
         setDragging(false);
@@ -505,19 +770,19 @@
         setInstallPrompt(null);
       };
 
-      const currentCells = pages[page] || Array(layout.capacity).fill(null);
+      const currentCells = pages[page] || Array(activeLayout.capacity).fill(null);
       const renderRowEditor = (row, index) => (
-        <div key={index} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1.2fr_1.2fr_1.2fr_1.2fr_105px_80px] md:items-start">
+        <div key={index} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1.2fr_1.2fr_1.2fr_1.2fr_112px_76px] md:items-start">
           {fields.map(field => {
             const isLineField = field.key !== "qty";
             const lineStyle = isLineField ? row.lineStyles?.[field.key] : null;
             const rawFontValue = lineStyle?.fontSize === undefined || lineStyle?.fontSize === null ? "" : lineStyle.fontSize;
-            const effectiveFit = typeof lineStyle?.fit === "boolean" ? lineStyle.fit : fitLines;
+            const effectiveFit = typeof lineStyle?.fit === "boolean" ? lineStyle.fit : activeFitLines;
             return (
               <div key={field.key} className="min-w-0">
                 <label className="block min-w-0">
-                  <span className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-600">
-                    <span>{field.label}</span><span className="font-normal text-slate-400">{field.hint}</span>
+                  <span className="mb-1.5 flex items-center justify-between gap-1.5 whitespace-nowrap text-xs font-semibold text-slate-600">
+                    <span className="shrink-0">{field.label}</span><span className="truncate font-normal text-slate-400">{field.hint}</span>
                   </span>
                   <input
                     type={field.key === "qty" ? "number" : "text"}
@@ -539,14 +804,14 @@
                         max="96"
                         aria-label={`Dimensione font ${field.label} etichetta ${index + 1}`}
                         value={rawFontValue}
-                        placeholder={String(fontSize)}
+                        placeholder={String(activeFontSize)}
                         onChange={event => patchLineStyle(index, field.key, "fontSize", event.target.value)}
                         onBlur={event => normalizeLineFontSize(index, field.key, event.target.value)}
                         onKeyDown={event => {
                           if (event.target.value === "" && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
                             event.preventDefault();
                             const step = event.key === "ArrowUp" ? 1 : -1;
-                            patchLineStyle(index, field.key, "fontSize", clampFontSize(Number(fontSize) + step, 45));
+                            patchLineStyle(index, field.key, "fontSize", clampFontSize(Number(activeFontSize) + step, isBancale ? 30 : 45));
                           }
                         }}
                         className="w-[52px] rounded border border-slate-200 bg-white px-1 py-0.5 text-center text-xs tabular-nums outline-none focus:border-indigo-400"
@@ -568,7 +833,7 @@
               </div>
             );
           })}
-          <div className="flex items-center justify-end gap-1 pb-0.5 md:pt-6">
+          <div className="flex h-[42px] items-center justify-end gap-1 md:mt-[22px]">
             <button type="button" onClick={() => duplicateRow(index)} title="Duplica riga" aria-label="Duplica riga" className="rounded-lg p-2 text-slate-500 hover:bg-indigo-50 hover:text-indigo-700">⧉</button>
             <button type="button" onClick={() => deleteRow(index)} title="Elimina riga" aria-label="Elimina riga" className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600">×</button>
           </div>
@@ -579,7 +844,8 @@
       );
 
       return (
-        <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-9">
+        <>
+        <main className="no-print mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-9">
           <header className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-xl text-white shadow-lg shadow-indigo-200">▦</div>
@@ -589,17 +855,13 @@
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-3 self-start sm:self-center">
-              <svg role="img" aria-label="Logo PrintValue" viewBox="0 0 1024 275" className="h-9 w-auto max-w-[150px]" xmlns="http://www.w3.org/2000/svg">
-                <path fill="#e40032" d="M96 0h796v24H96zM160 108h22L113 275H96z"/>
-                <text x="202" y="244" fontFamily="Arial, Helvetica, sans-serif" fontSize="158" fontWeight="700" letterSpacing="-8" fill={darkMode ? "#e2e8f0" : "#30313a"}>Print</text>
-                <text x="520" y="244" fontFamily="Arial, Helvetica, sans-serif" fontSize="158" fontWeight="700" letterSpacing="-8" fill="#e40032">Value</text>
-              </svg>
+              <img src={darkMode && darkLogoUri ? darkLogoUri : AGF_LOGO_DATA_URI} alt="Logo AGF PrintValue" className="h-7 w-auto max-w-[175px]" />
               {installPrompt && <button type="button" onClick={installApp} className="rounded-full bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700">Installa app</button>}
               <button type="button" role="switch" aria-checked={darkMode} aria-label="Modalità scura" onClick={() => setDarkMode(value => !value)} className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${darkMode ? "border-slate-600 bg-slate-800 text-slate-100" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>
                 <span aria-hidden="true">{darkMode ? "☾" : "☀"}</span>{darkMode ? "Modalità scura" : "Modalità chiara"}
               </button>
               <div className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
-                <span className="h-2 w-2 rounded-full bg-emerald-500"></span> {layout.capacity} etichette per foglio
+                <span className="h-2 w-2 rounded-full bg-emerald-500"></span> {activeLayout.capacity} {activeLayout.capacity === 1 ? "etichetta" : "etichette"} per foglio
               </div>
             </div>
           </header>
@@ -609,6 +871,7 @@
               <div className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm" role="tablist" aria-label="Modalità di inserimento">
                 <button role="tab" aria-selected={mode === "manual"} onClick={() => setMode("manual")} className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${mode === "manual" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Inserimento manuale</button>
                 <button role="tab" aria-selected={mode === "import"} onClick={() => setMode("import")} className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${mode === "import" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Importa Excel / CSV</button>
+                <button role="tab" aria-selected={mode === "bancale"} onClick={() => setMode("bancale")} className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${mode === "bancale" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Bancale</button>
               </div>
 
               {mode === "manual" ? (
@@ -621,6 +884,21 @@
                   <div className="flex flex-wrap items-center gap-2">
                     <button onClick={addRow} className="rounded-lg border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">＋ Aggiungi riga</button>
                     <button onClick={() => { setManualRows([]); }} className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-500 hover:bg-slate-100">Svuota elenco</button>
+                  </div>
+                </div>
+              ) : mode === "bancale" ? (
+                <div className="space-y-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                      <h2 className="text-lg font-bold">Etichette Bancale</h2>
+                      <p className="mt-1 text-sm text-slate-500">Crea etichette A5 (2 per foglio A4) o A4 (1 per foglio A4) con intestazione aziendale AGF / PrintValue.</p>
+                    </div>
+                    <Toggle label="Font e adattamento per singola riga" checked={perLineStyling} onChange={setPerLineStyling} />
+                  </div>
+                  <div className="space-y-3">{bancaleRows.map(renderRowEditor)}</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button onClick={addRow} className="rounded-lg border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">＋ Aggiungi etichetta bancale</button>
+                    <button onClick={() => setBancaleRows([])} className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-500 hover:bg-slate-100">Svuota elenco</button>
                   </div>
                 </div>
               ) : (
@@ -741,72 +1019,126 @@
                 </div>
               )}
 
-              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-                <div className="mb-4 flex items-center justify-between gap-3">
-                  <div><h2 className="font-bold">Impostazioni etichetta</h2><p className="mt-0.5 text-xs text-slate-500">Le impostazioni si applicano a tutte le etichette.</p></div>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{fontSize} pt</span>
-                </div>
-                <div className="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3 2xl:items-center">
-                  <label className="text-sm font-medium text-slate-700">Dimensione font
-                    <div className="mt-2 flex items-center gap-3">
-                      <input aria-label="Dimensione font" type="range" min="8" max="96" value={fontSize} onChange={e => setFontSize(Number(e.target.value))} className="w-full accent-indigo-600" />
-                      <input type="number" min="8" max="96" value={fontSize} onChange={e => setFontSize(Math.max(8, Math.min(96, Number(e.target.value) || 8)))} className="w-[68px] rounded-lg border border-slate-200 px-2 py-1.5 text-center text-sm" />
+              {isBancale ? (
+                <>
+                  <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <div>
+                        <h2 className="font-bold">Impostazioni etichetta bancale</h2>
+                        <p className="mt-0.5 text-xs text-slate-500">Area di stampa sempre su foglio A4 verticale.</p>
+                      </div>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{bancaleFormat} · {bancaleFontSize} pt</span>
                     </div>
-                  </label>
-                  <label className="text-sm font-medium text-slate-700">Griglia di stampa
-                    <select value={layoutKey} onChange={e => setLayoutKey(e.target.value)} className="mt-2 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
-                      <option value="2x4">2 × 4 (8 etichette)</option>
-                      <option value="1x2">1 × 2 (2 etichette)</option>
-                      <option value="custom">Formato personalizzato</option>
-                    </select>
-                  </label>
-                  <label className="text-sm font-medium text-slate-700">Posizione di partenza
-                    <select value={startPosition} onChange={e => setStartPosition(Number(e.target.value))} className="mt-2 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
-                      {Array.from({ length: layout.capacity }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
-                    </select>
-                  </label>
-                  <Toggle label="Tutto maiuscolo" checked={uppercase} onChange={setUppercase} />
-                  <Toggle label="Grassetto" checked={bold} onChange={setBold} />
-                  <Toggle label="Adatta ogni riga alla larghezza" checked={fitLines} onChange={setFitLines} />
-                  <Toggle label="Font e adattamento per singola riga" checked={perLineStyling} onChange={setPerLineStyling} />
-                </div>
-                {(fitLines || perLineStyling) && (
-                  <p className="mt-3 text-xs text-slate-500">
-                    {perLineStyling
-                      ? "Modalità per singola riga attiva: puoi personalizzare font e adattamento per ogni riga (i valori globali restano predefiniti dove non specificato)."
-                      : "La dimensione viene regolata separatamente per ogni riga di testo, sia nell'anteprima sia nel file Excel."}
-                  </p>
-                )}
-                {layoutKey === "custom" && (
-                  <div className="mt-5 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <label className="text-sm font-medium text-slate-700">Colonne
-                      <input type="number" min="1" max="4" step="1" value={customColumns} onChange={e => setCustomColumns(Math.max(1, Math.min(4, Number(e.target.value) || 1)))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
-                    </label>
-                    <label className="text-sm font-medium text-slate-700">Righe per foglio
-                      <input type="number" min="1" max="8" step="1" value={customRows} onChange={e => setCustomRows(Math.max(1, Math.min(8, Number(e.target.value) || 1)))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
-                    </label>
-                    <label className="text-sm font-medium text-slate-700">Larghezza etichetta (mm)
-                      <input type="number" min="20" max="210" step="0.1" value={customLabelWidth} onChange={e => setCustomLabelWidth(Math.max(20, Math.min(210, Number(e.target.value) || 20)))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
-                    </label>
-                    <label className="text-sm font-medium text-slate-700">Altezza etichetta (mm)
-                      <input type="number" min="20" max="297" step="0.1" value={customLabelHeight} onChange={e => setCustomLabelHeight(Math.max(20, Math.min(297, Number(e.target.value) || 20)))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
-                    </label>
-                    {layoutExceedsA4 && <p className="text-xs font-medium text-amber-700 sm:col-span-2 xl:col-span-4">La griglia supera l'area stampabile A4 al 95%. Riduci le dimensioni o il numero di etichette per riga/colonna.</p>}
-                  </div>
-                )}
-              </section>
+                    <div className="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3 2xl:items-center">
+                      <label className="text-sm font-medium text-slate-700">Formato etichetta
+                        <select value={bancaleFormat} onChange={e => setBancaleFormat(e.target.value)} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+                          <option value="A5">A5 (2 etichette per foglio A4)</option>
+                          <option value="A4">A4 (1 etichetta per foglio A4)</option>
+                        </select>
+                      </label>
+                      <label className="text-sm font-medium text-slate-700">Dimensione font
+                        <div className="mt-2 flex items-center gap-3">
+                          <input aria-label="Dimensione font bancale" type="range" min="8" max="96" value={bancaleFontSize} onChange={e => setBancaleFontSize(Number(e.target.value))} className="w-full accent-indigo-600" />
+                          <input type="number" min="8" max="96" value={bancaleFontSize} onChange={e => setBancaleFontSize(Math.max(8, Math.min(96, Number(e.target.value) || 8)))} className="w-[68px] rounded-lg border border-slate-200 px-2 py-1.5 text-center text-sm" />
+                        </div>
+                      </label>
+                      {bancaleFormat === "A5" && (
+                        <label className="text-sm font-medium text-slate-700">Posizione di partenza
+                          <select value={bancaleStartPosition} onChange={e => setBancaleStartPosition(Number(e.target.value))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+                            <option value={1}>1 (Metà superiore)</option>
+                            <option value={2}>2 (Metà inferiore)</option>
+                          </select>
+                        </label>
+                      )}
+                      <Toggle label="Intestazione azienda" checked={bancaleIncludeHeader} onChange={setBancaleIncludeHeader} />
+                      <Toggle label="Tutto maiuscolo" checked={bancaleUppercase} onChange={setBancaleUppercase} />
+                      <Toggle label="Grassetto" checked={bancaleBold} onChange={setBancaleBold} />
+                      <Toggle label="Adatta ogni riga alla larghezza" checked={bancaleFitLines} onChange={setBancaleFitLines} />
+                      <Toggle label="Font e adattamento per singola riga" checked={perLineStyling} onChange={setPerLineStyling} />
+                    </div>
+                  </section>
 
-              <div className="flex flex-col gap-3 rounded-2xl bg-indigo-950 p-4 text-white shadow-lg shadow-indigo-100 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-                <div><p className="font-semibold">Pronto per la stampa?</p><p className="mt-1 text-xs text-indigo-200">Excel A4 · verticale · scala 95% · margini 0,5 cm</p></div>
-                <button onClick={exportWorkbook} className="rounded-xl bg-indigo-400 px-5 py-3 text-sm font-bold text-indigo-950 shadow-sm transition hover:bg-indigo-300 focus:outline-none focus:ring-4 focus:ring-indigo-300/40">Esporta Excel Maschera TICO <span aria-hidden="true">→</span></button>
-              </div>
+                  <div className="flex flex-col gap-3 rounded-2xl bg-indigo-950 p-4 text-white shadow-lg shadow-indigo-100 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                    <div>
+                      <p className="font-semibold">Pronto per la stampa bancale?</p>
+                      <p className="mt-1 text-xs text-indigo-200">Foglio A4 verticale · {bancaleFormat === "A5" ? "2 etichette A5 orizzontali" : "1 etichetta A4"}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={printBancale} className="rounded-xl border border-indigo-300/40 bg-indigo-900 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-300/40">Stampa / Salva PDF</button>
+                      <button type="button" onClick={exportBancaleWorkbook} className="rounded-xl bg-indigo-400 px-5 py-3 text-sm font-bold text-indigo-950 shadow-sm transition hover:bg-indigo-300 focus:outline-none focus:ring-4 focus:ring-indigo-300/40">Esporta Excel Bancale <span aria-hidden="true">→</span></button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <div><h2 className="font-bold">Impostazioni etichetta</h2><p className="mt-0.5 text-xs text-slate-500">Le impostazioni si applicano a tutte le etichette.</p></div>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{fontSize} pt</span>
+                    </div>
+                    <div className="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3 2xl:items-center">
+                      <label className="text-sm font-medium text-slate-700">Dimensione font
+                        <div className="mt-2 flex items-center gap-3">
+                          <input aria-label="Dimensione font" type="range" min="8" max="96" value={fontSize} onChange={e => setFontSize(Number(e.target.value))} className="w-full accent-indigo-600" />
+                          <input type="number" min="8" max="96" value={fontSize} onChange={e => setFontSize(Math.max(8, Math.min(96, Number(e.target.value) || 8)))} className="w-[68px] rounded-lg border border-slate-200 px-2 py-1.5 text-center text-sm" />
+                        </div>
+                      </label>
+                      <label className="text-sm font-medium text-slate-700">Griglia di stampa
+                        <select value={layoutKey} onChange={e => setLayoutKey(e.target.value)} className="mt-2 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+                          <option value="2x4">2 × 4 (8 etichette)</option>
+                          <option value="1x2">1 × 2 (2 etichette)</option>
+                          <option value="custom">Formato personalizzato</option>
+                        </select>
+                      </label>
+                      <label className="text-sm font-medium text-slate-700">Posizione di partenza
+                        <select value={startPosition} onChange={e => setStartPosition(Number(e.target.value))} className="mt-2 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+                          {Array.from({ length: layout.capacity }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+                        </select>
+                      </label>
+                      <Toggle label="Tutto maiuscolo" checked={uppercase} onChange={setUppercase} />
+                      <Toggle label="Grassetto" checked={bold} onChange={setBold} />
+                      <Toggle label="Adatta ogni riga alla larghezza" checked={fitLines} onChange={setFitLines} />
+                      <Toggle label="Font e adattamento per singola riga" checked={perLineStyling} onChange={setPerLineStyling} />
+                    </div>
+                    {(fitLines || perLineStyling) && (
+                      <p className="mt-3 text-xs text-slate-500">
+                        {perLineStyling
+                          ? "Modalità per singola riga attiva: puoi personalizzare font e adattamento per ogni riga (i valori globali restano predefiniti dove non specificato)."
+                          : "La dimensione viene regolata separatamente per ogni riga di testo, sia nell'anteprima sia nel file Excel."}
+                      </p>
+                    )}
+                    {layoutKey === "custom" && (
+                      <div className="mt-5 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <label className="text-sm font-medium text-slate-700">Colonne
+                          <input type="number" min="1" max="4" step="1" value={customColumns} onChange={e => setCustomColumns(Math.max(1, Math.min(4, Number(e.target.value) || 1)))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                        </label>
+                        <label className="text-sm font-medium text-slate-700">Righe per foglio
+                          <input type="number" min="1" max="8" step="1" value={customRows} onChange={e => setCustomRows(Math.max(1, Math.min(8, Number(e.target.value) || 1)))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                        </label>
+                        <label className="text-sm font-medium text-slate-700">Larghezza etichetta (mm)
+                          <input type="number" min="20" max="210" step="0.1" value={customLabelWidth} onChange={e => setCustomLabelWidth(Math.max(20, Math.min(210, Number(e.target.value) || 20)))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                        </label>
+                        <label className="text-sm font-medium text-slate-700">Altezza etichetta (mm)
+                          <input type="number" min="20" max="297" step="0.1" value={customLabelHeight} onChange={e => setCustomLabelHeight(Math.max(20, Math.min(297, Number(e.target.value) || 20)))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                        </label>
+                        {layoutExceedsA4 && <p className="text-xs font-medium text-amber-700 sm:col-span-2 xl:col-span-4">La griglia supera l'area stampabile A4 al 95%. Riduci le dimensioni o il numero di etichette per riga/colonna.</p>}
+                      </div>
+                    )}
+                  </section>
+
+                  <div className="flex flex-col gap-3 rounded-2xl bg-indigo-950 p-4 text-white shadow-lg shadow-indigo-100 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                    <div><p className="font-semibold">Pronto per la stampa?</p><p className="mt-1 text-xs text-indigo-200">Excel A4 · verticale · scala 95% · margini 0,5 cm</p></div>
+                    <button onClick={exportWorkbook} className="rounded-xl bg-indigo-400 px-5 py-3 text-sm font-bold text-indigo-950 shadow-sm transition hover:bg-indigo-300 focus:outline-none focus:ring-4 focus:ring-indigo-300/40">Esporta Excel Maschera TICO <span aria-hidden="true">→</span></button>
+                  </div>
+                </>
+              )}
             </section>
 
             <aside className="space-y-4 xl:sticky xl:top-5">
               <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="mb-4">
                   <div className="flex items-center justify-between gap-2">
-                    <div><h2 className="font-bold">Anteprima di stampa</h2><p className="mt-0.5 text-xs text-slate-500">Foglio A4 · griglia {layout.columns} × {layout.rows}</p></div>
+                    <div><h2 className="font-bold">Anteprima di stampa</h2><p className="mt-0.5 text-xs text-slate-500">Foglio A4 · {isBancale ? `Bancale ${bancaleFormat} (${activeLayout.capacity} per foglio)` : `griglia ${activeLayout.columns} × ${activeLayout.rows}`}</p></div>
                     <div className="flex items-center gap-1">
                       <button disabled={!pages.length || page === 0} onClick={() => setPage(p => Math.max(0, p - 1))} aria-label="Foglio precedente" className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30">‹</button>
                       <span className="min-w-[78px] text-center text-xs font-semibold text-slate-600">Foglio {pages.length ? page + 1 : 0} di {pages.length}</span>
@@ -814,40 +1146,79 @@
                     </div>
                   </div>
                 </div>
-                <div className="relative mx-auto aspect-[210/297] w-full max-w-[330px] overflow-hidden bg-white shadow-[0_4px_20px_rgba(15,23,42,0.12)] ring-1 ring-slate-200">
-                  <div className="absolute grid" style={{
-                    left: "50%",
-                    top: "50%",
-                    width: `${Math.min(100, layout.columns * layout.labelWidthMm / 210 * 100)}%`,
-                    height: `${Math.min(100, layout.rows * layout.labelHeightMm / 297 * 100)}%`,
-                    transform: "translate(-50%, -50%)",
-                    gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
-                    gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))`
-                  }}>
-                    {currentCells.map((label, index) => (
-                      <div key={index} className="label-preview grid place-items-center place-content-center border border-dashed border-slate-200 text-center text-slate-900" style={{ fontSize: `${fontSize * 0.42}px`, fontWeight: bold ? 700 : 400, padding: `${labelMarginMm * 330 / 210}px` }}>
-                        {!label ? <span className="text-[9px] font-normal text-slate-300">Vuota</span> : (perLineStyling || fitLines) ? (
-                          <div className="flex w-full flex-col items-center justify-center">
-                            {label.lines.map((line, lineIndex) => {
-                              const maxPreviewWidth = Math.max(8, 330 * (layout.labelWidthMm - labelMarginMm * 2) / 210 - 2);
-                              const lineSizePx = line.fit
-                                ? fittedFontSize(line.text, maxPreviewWidth, line.fontSize * 0.42, "px")
-                                : line.fontSize * 0.42;
-                              return (
-                                <span
-                                  key={lineIndex}
-                                  className={line.fit ? "block whitespace-nowrap" : "block w-full"}
-                                  style={{ fontSize: `${lineSizePx}px`, color: "#0f172a" }}
-                                >
-                                  {line.text}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        ) : label.text}
-                      </div>
-                    ))}
-                  </div>
+                <div className="relative mx-auto aspect-[210/297] w-full max-w-[330px] overflow-hidden bg-white shadow-[0_4px_20px_rgba(15,23,42,0.12)] ring-1 ring-slate-200" style={{ backgroundColor: "#ffffff" }}>
+                  {isBancale ? (
+                    <div className="absolute inset-0 grid" style={{ gridTemplateRows: `repeat(${activeLayout.rows}, minmax(0, 1fr))` }}>
+                      {currentCells.map((label, index) => (
+                        <div key={index} className="flex flex-col overflow-hidden border border-dashed border-slate-200 bg-white p-2 text-center text-slate-900" style={{ backgroundColor: "#ffffff", borderColor: "#cbd5e1", fontWeight: activeBold ? 700 : 400 }}>
+                          {!label ? (
+                            <div className="grid flex-1 place-items-center">
+                              <span className="text-[9px] font-normal text-slate-300">Vuota</span>
+                            </div>
+                          ) : (
+                            <>
+                              {bancaleIncludeHeader && (
+                                <div className="w-full shrink-0 pt-0.5">
+                                  <BancaleHeader />
+                                </div>
+                              )}
+                              <div className="flex flex-1 flex-col items-center justify-center gap-2 px-2">
+                                {label.lines.map((line, lineIndex) => {
+                                  const maxPreviewWidth = 304;
+                                  const lineSizePx = line.fit
+                                    ? fittedFontSize(line.text, maxPreviewWidth, line.fontSize * 0.52, "px")
+                                    : line.fontSize * 0.52;
+                                  return (
+                                    <span
+                                      key={lineIndex}
+                                      className={line.fit ? "block whitespace-nowrap leading-tight" : "block w-full break-words leading-tight"}
+                                      style={{ fontSize: `${lineSizePx}px`, color: "#0f172a", fontFamily: "Arial, Helvetica, sans-serif" }}
+                                    >
+                                      {line.text}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="absolute grid" style={{
+                      left: "50%",
+                      top: "50%",
+                      width: `${Math.min(100, layout.columns * layout.labelWidthMm / 210 * 100)}%`,
+                      height: `${Math.min(100, layout.rows * layout.labelHeightMm / 297 * 100)}%`,
+                      transform: "translate(-50%, -50%)",
+                      gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
+                      gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))`
+                    }}>
+                      {currentCells.map((label, index) => (
+                        <div key={index} className="label-preview grid place-items-center place-content-center border border-dashed border-slate-200 text-center text-slate-900" style={{ fontSize: `${fontSize * 0.42}px`, fontWeight: bold ? 700 : 400, padding: `${labelMarginMm * 330 / 210}px` }}>
+                          {!label ? <span className="text-[9px] font-normal text-slate-300">Vuota</span> : (perLineStyling || fitLines) ? (
+                            <div className="flex w-full flex-col items-center justify-center">
+                              {label.lines.map((line, lineIndex) => {
+                                const maxPreviewWidth = Math.max(8, 330 * (layout.labelWidthMm - labelMarginMm * 2) / 210 - 2);
+                                const lineSizePx = line.fit
+                                  ? fittedFontSize(line.text, maxPreviewWidth, line.fontSize * 0.42, "px")
+                                  : line.fontSize * 0.42;
+                                return (
+                                  <span
+                                    key={lineIndex}
+                                    className={line.fit ? "block whitespace-nowrap" : "block w-full"}
+                                    style={{ fontSize: `${lineSizePx}px`, color: "#0f172a" }}
+                                  >
+                                    {line.text}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          ) : label.text}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <p className="mt-1 text-center text-[9px] tracking-wide text-slate-400">Le linee tratteggiate sono solo guide di anteprima</p>
                 <div className="mt-4 grid grid-cols-3 divide-x divide-slate-100 rounded-xl bg-slate-50 py-3 text-center">
@@ -859,12 +1230,87 @@
               </section>
               <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-500">
                 <p className="font-semibold text-slate-700">Suggerimento di stampa</p>
-                <p className="mt-1">Mantieni in Excel la scala e i margini impostati nel file; non selezionare “Adatta foglio a una pagina”. Prova l'allineamento su carta normale prima di usare le etichette adesive.</p>
+                <p className="mt-1">{isBancale ? "Per il formato A5 stampa su foglio A4 al 100% e taglia a metà in orizzontale; per il formato A4 usa un foglio A4 intero senza adattamento." : "Mantieni in Excel la scala e i margini impostati nel file; non selezionare “Adatta foglio a una pagina”. Prova l'allineamento su carta normale prima di usare le etichette adesive."}</p>
               </div>
             </aside>
           </div>
           {toast && <div role="status" className={`fixed bottom-5 right-5 z-50 max-w-sm rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.kind === "success" ? "bg-emerald-700" : toast.kind === "warning" ? "bg-amber-700" : "bg-slate-900"}`}>{toast.message}</div>}
         </main>
+        {isBancale && pages.length > 0 && (
+          <div className="print-only hidden">
+            {pages.map((pageCells, pageIndex) => (
+              <div
+                key={pageIndex}
+                className="bancale-print-page grid"
+                style={{ gridTemplateRows: `repeat(${activeLayout.rows}, minmax(0, 1fr))` }}
+              >
+                {pageCells.map((label, cellIndex) => (
+                  <div
+                    key={cellIndex}
+                    className="flex flex-col overflow-hidden bg-white text-center text-black"
+                    style={{ padding: bancaleFormat === "A5" ? "7mm 9mm" : "10mm 11mm", fontWeight: activeBold ? 700 : 400 }}
+                  >
+                    {label && (
+                      <>
+                        {bancaleIncludeHeader && (
+                          <div className="w-full shrink-0">
+                            <BancaleHeader />
+                          </div>
+                        )}
+                        <div className="flex flex-1 flex-col items-center justify-center text-center" style={{ gap: "6mm" }}>
+                          {label.lines.map((line, lineIndex) => {
+                            const maxPrintWidthPt = (210 - (bancaleFormat === "A5" ? 18 : 22)) * 72 / 25.4;
+                            const lineSizePt = line.fit
+                              ? fittedFontSize(line.text, maxPrintWidthPt, line.fontSize, "pt")
+                              : line.fontSize;
+                            return (
+                              <span
+                                key={lineIndex}
+                                className={line.fit ? "block whitespace-nowrap leading-tight" : "block w-full break-words leading-tight"}
+                                style={{ fontSize: `${lineSizePt}pt`, color: "#000000", fontFamily: "Arial, Helvetica, sans-serif" }}
+                              >
+                                {line.text}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+        </>
+      );
+    }
+
+    function BancaleHeader() {
+      return (
+        <svg role="img" aria-label="Intestazione AGF PrintValue" viewBox="0 0 1000 145" className="block h-auto w-full" xmlns="http://www.w3.org/2000/svg">
+          <rect width="1000" height="145" fill="#ffffff" />
+          <image href={AGF_LOGO_DATA_URI} x="28" y="20" width="282" height="51" preserveAspectRatio="xMidYMid meet" />
+          <text x="28" y="104" fontFamily="Roboto, Arial, Helvetica, sans-serif" fontSize="14" fontWeight="700" fill="#e40032">www.agfsolutions.it</text>
+          <text x="28" y="123" fontFamily="Roboto, Arial, Helvetica, sans-serif" fontSize="14" fontWeight="700" fill="#e40032">www.printvalue.it</text>
+          <line x1="342" y1="18" x2="342" y2="126" stroke="#b8bec8" strokeWidth="1.2" />
+          <g fontFamily="Roboto, Arial, Helvetica, sans-serif" fontSize="12.5" fill="#64748b" textAnchor="start">
+            <text x="368" y="28"><tspan fontWeight="700">Sede Legale:</tspan> Via del Tecchione, 36</text>
+            <text x="368" y="45">20098 Sesto Ulteriano - S. Giuliano Milanese (MI)</text>
+            <text x="368" y="63"><tspan fontWeight="700">Sede Operativa:</tspan> Via del Tecchione, 36-36A</text>
+            <text x="368" y="80">20098 Sesto Ulteriano - S. Giuliano Milanese (MI)</text>
+            <text x="368" y="123">tel +39 02 99767901 | info@agfsolutions.it</text>
+          </g>
+          <line x1="730" y1="18" x2="730" y2="126" stroke="#b8bec8" strokeWidth="1.2" />
+          <g fontFamily="Roboto, Arial, Helvetica, sans-serif" fontSize="12.5" fill="#64748b" textAnchor="start">
+            <text x="754" y="28" fontWeight="700">AGF S.r.l. Unipersonale</text>
+            <text x="754" y="45">R.E.A. MI 266942</text>
+            <text x="754" y="62">C.F. e n. iscr. CCIAA 00535570154</text>
+            <text x="754" y="79">Partita IVA 00535570154</text>
+            <text x="754" y="96">amministrazione.agfiorin@pec-mail.it</text>
+            <text x="754" y="123">Capitale sociale: € 249.600,00 i.v.</text>
+          </g>
+        </svg>
       );
     }
 
