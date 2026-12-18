@@ -4,13 +4,28 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Maschera Etichette TICO</title>
-  <meta name="theme-color" content="#4f46e5" />
+  <meta name="theme-color" content="#db0632" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./tico-icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600&display=swap" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // AGF palette: indigo = AGF red accent, slate = AGF neutrals, amber = warnings (AGF red tints), emerald = neutral status.
+    tailwind.config = { theme: { extend: {
+      fontFamily: { sans: ['Barlow', '"Segoe UI"', 'system-ui', 'sans-serif'] },
+      colors: {
+        indigo: { 50:'#fbe4e9',100:'#f7cbd5',200:'#efa0b1',300:'#e7728d',400:'#e04466',500:'#dc1d46',600:'#db0632',700:'#b8052a',800:'#930421',900:'#6e0319',950:'#45020f' },
+        slate: { 50:'#f2f3f5',100:'#e9eaed',200:'#d5d7dc',300:'#bfc2c9',400:'#9a9ea8',500:'#636773',600:'#545863',700:'#41444f',800:'#2f323c',900:'#2f323c',950:'#1d1f25' },
+        amber: { 50:'#fbe4e9',100:'#f7cbd5',200:'#efa0b1',300:'#e7728d',400:'#e04466',500:'#db0632',600:'#db0632',700:'#b8052a',800:'#930421',900:'#6e0319' },
+        emerald: { 50:'#f2f3f5',100:'#e9eaed',200:'#d5d7dc',300:'#bfc2c9',400:'#db0632',500:'#db0632',600:'#41444f',700:'#2f323c',800:'#2f323c',900:'#1d1f25' },
+        rose: { 50:'#fbe4e9',100:'#f7cbd5',500:'#db0632',600:'#db0632',700:'#b8052a' }
+      },
+      borderRadius: { lg:'4px', xl:'6px', '2xl':'6px' },
+      boxShadow: { sm:'none', DEFAULT:'0 1px 2px #2f323c33', lg:'none', xl:'0 10px 24px -10px #2f323c66' }
+    } } };
+  </script>
   <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -18,28 +33,56 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root { color-scheme: light; }
-    body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { font-family: Barlow, "Segoe UI", system-ui, sans-serif; background: #f2f3f5; color: #2f323c; }
+    main h1, main h2, main h3 { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 600; letter-spacing: -.005em; }
+    main h2 { font-size: 1.5rem; line-height: 1.15; }
+    main h3 { font-size: 1.15rem; }
+    .agf-title { font-size: 30px; line-height: 1.05; margin: 0; letter-spacing: -.01em; }
+    .agf-cap { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #636773; margin: 2px 0 0; }
+    .agf-rule { height: 3px; background: #db0632; border-radius: 3px; }
+    .agf-sel { background: #2f323c; color: #fff; }
+    .agf-cta { background: #fff; color: #2f323c; border: 1px solid #d5d7dc; border-top: 4px solid #db0632; }
+    .agf-cta .agf-soft { color: #636773; }
+    .agf-btn { background: #db0632; color: #fff; border: 1px solid #db0632; }
+    .agf-btn:hover { background: #b8052a; border-color: #b8052a; }
+    .agf-btn2 { background: transparent; color: #2f323c; border: 1px solid #2f323c; }
+    .agf-btn2:hover { background: #2f323c; color: #fff; }
+    :focus-visible { outline: 2px solid #db0632; outline-offset: 1px; }
     .label-preview { font-family: "Aptos Narrow", "Arial Narrow", Arial, sans-serif; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; line-height: 1.05; }
     .soft-scroll::-webkit-scrollbar { width: 7px; height: 7px; }
-    .soft-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    .soft-scroll::-webkit-scrollbar-thumb { background: #bfc2c9; border-radius: 999px; }
     input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
-    body.dark-mode { color-scheme: dark; background: #0b1220; color: #e2e8f0; }
-    body.dark-mode .bg-slate-50, body.dark-mode .bg-slate-100 { background-color: #111b2d; }
-    body.dark-mode .bg-white { background-color: #172235; }
-    body.dark-mode .bg-emerald-50 { background-color: #103329; }
-    body.dark-mode .bg-indigo-50 { background-color: #20264a; }
-    body.dark-mode .bg-amber-50 { background-color: #3a2a12; }
-    body.dark-mode .bg-amber-50\/40 { background-color: #3a2a12; }
-    body.dark-mode .text-slate-900, body.dark-mode .text-slate-800, body.dark-mode .text-slate-700 { color: #e2e8f0; }
-    body.dark-mode .text-slate-600, body.dark-mode .text-slate-500 { color: #a7b4c8; }
-    body.dark-mode .text-slate-400, body.dark-mode .text-slate-300 { color: #8493aa; }
-    body.dark-mode .border-slate-200, body.dark-mode .border-slate-300 { border-color: #344158; }
-    body.dark-mode .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #344158; }
-    body.dark-mode input, body.dark-mode select { color: #e2e8f0; }
-    body.dark-mode input::placeholder { color: #8493aa; }
-    body.dark-mode option { background: #172235; color: #e2e8f0; }
-    body.dark-mode .label-preview { background: #fff; color: #0f172a; border-color: #cbd5e1; }
-    body.dark-mode .label-preview span { color: #94a3b8; }
+    body.dark-mode { color-scheme: dark; background: #1d1f25; color: #eceef1; }
+    body.dark-mode .bg-slate-50, body.dark-mode .bg-slate-100 { background-color: #23262e; }
+    body.dark-mode .bg-white { background-color: #2a2d36; }
+    body.dark-mode .bg-emerald-50 { background-color: #2a2d36; }
+    body.dark-mode .bg-indigo-50 { background-color: #4a1823; }
+    body.dark-mode .bg-amber-50 { background-color: #4a1823; }
+    body.dark-mode .bg-amber-50\/40 { background-color: #4a182366; }
+    body.dark-mode .text-slate-900, body.dark-mode .text-slate-800, body.dark-mode .text-slate-700, body.dark-mode .text-emerald-800 { color: #eceef1; }
+    body.dark-mode .text-slate-600, body.dark-mode .text-slate-500 { color: #a3a7b0; }
+    body.dark-mode .text-slate-400, body.dark-mode .text-slate-300 { color: #8a8e98; }
+    body.dark-mode .text-indigo-600, body.dark-mode .text-indigo-700, body.dark-mode .text-amber-700, body.dark-mode .text-amber-800 { color: #f23c5f; }
+    body.dark-mode .border-slate-200, body.dark-mode .border-slate-300, body.dark-mode .border-emerald-200 { border-color: #3d414c; }
+    body.dark-mode .border-indigo-200 { border-color: #6e2333; }
+    body.dark-mode .divide-slate-100 > :not([hidden]) ~ :not([hidden]), body.dark-mode .border-slate-100 { border-color: #3d414c; }
+    body.dark-mode .hover\:bg-slate-50:hover, body.dark-mode .hover\:bg-slate-100:hover { background-color: #33363f; }
+    body.dark-mode .hover\:bg-indigo-50:hover { background-color: #4a1823; }
+    body.dark-mode input, body.dark-mode select { color: #eceef1; }
+    body.dark-mode input::placeholder { color: #8a8e98; }
+    body.dark-mode option { background: #2a2d36; color: #eceef1; }
+    body.dark-mode .label-preview { background: #fff; color: #2f323c; border-color: #bfc2c9; }
+    body.dark-mode .label-preview span { color: #9a9ea8; }
+    body.dark-mode .agf-sel { background: #eceef1; color: #2f323c; }
+    body.dark-mode .agf-cap, body.dark-mode .agf-cta .agf-soft { color: #a3a7b0; }
+    body.dark-mode .agf-rule { background: #f23c5f; }
+    body.dark-mode .agf-cta { background: #2a2d36; color: #eceef1; border-color: #3d414c; border-top-color: #f23c5f; }
+    body.dark-mode .agf-btn { background: #f23c5f; border-color: #f23c5f; color: #fff; }
+    body.dark-mode .agf-btn2 { color: #eceef1; border-color: #eceef1; }
+    body.dark-mode .agf-btn2:hover { background: #eceef1; color: #2f323c; }
+    body.dark-mode .bg-indigo-600 { background-color: #f23c5f; }
+    body.dark-mode .bg-slate-300 { background-color: #4a4e59; }
+    body.dark-mode :focus-visible { outline-color: #f23c5f; }
     @media print {
       @page { size: A4 portrait; margin: 0; }
       body, body.dark-mode { background: #fff !important; color: #000 !important; margin: 0 !important; padding: 0 !important; }
@@ -50,7 +93,7 @@
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900">
+<body class="bg-slate-50 text-slate-800">
   <div id="root"></div>
   <script type="text/babel">
     const { useEffect, useMemo, useRef, useState } = React;
@@ -791,7 +834,7 @@
                     value={row[field.key] ?? ""}
                     onChange={event => patchRow(index, field.key, event.target.value)}
                     placeholder={field.key === "qty" ? "1" : "Scrivi il testo…"}
-                    className={`w-full rounded-lg border px-3 py-2.5 text-sm tabular-nums outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 ${validated[index]?.errors.length && (field.key === "qty" || !lineFields.some(lineField => String(row[lineField.key] ?? "").trim())) ? "border-amber-300 bg-amber-50/40" : "border-slate-200 bg-white"}`}
+                    className={`w-full rounded-lg border px-3 py-2.5 text-sm tabular-nums outline-none transition focus:border-indigo-400 focus:ring-1 focus:ring-indigo-600 ${validated[index]?.errors.length && (field.key === "qty" || !lineFields.some(lineField => String(row[lineField.key] ?? "").trim())) ? "border-amber-300 bg-amber-50/40" : "border-slate-200 bg-white"}`}
                   />
                 </label>
                 {isLineField && perLineStyling && (
@@ -846,32 +889,34 @@
       return (
         <>
         <main className="no-print mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-9">
-          <header className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-xl text-white shadow-lg shadow-indigo-200">▦</div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.17em] text-indigo-600">TICO · Formato A4</p>
-                <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Maschera etichette</h1>
+          <header className="mb-7">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-4 pb-4">
+              <div className="flex items-center gap-[18px]">
+                <img src={darkMode && darkLogoUri ? darkLogoUri : AGF_LOGO_DATA_URI} alt="Logo AGF PrintValue" className="block h-[34px] w-auto max-w-[200px]" />
+                <div className="border-l border-slate-200 pl-[18px]">
+                  <h1 className="agf-title">Maschera etichette</h1>
+                  <p className="agf-cap">TICO · Formato A4</p>
+                </div>
+              </div>
+              <div className="ml-auto flex flex-wrap items-center gap-2.5">
+                {installPrompt && <button type="button" onClick={installApp} className="agf-btn rounded-lg px-4 py-2 text-sm font-semibold">Installa app</button>}
+                <button type="button" role="switch" aria-checked={darkMode} aria-label="Modalità scura" onClick={() => setDarkMode(value => !value)} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-800">
+                  <span aria-hidden="true">{darkMode ? "☾" : "☀"}</span>{darkMode ? "Modalità scura" : "Modalità chiara"}
+                </button>
+                <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700">
+                  <span className="h-2 w-2 rounded-full bg-indigo-600"></span> {activeLayout.capacity} {activeLayout.capacity === 1 ? "etichetta" : "etichette"} per foglio
+                </div>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-3 self-start sm:self-center">
-              <img src={darkMode && darkLogoUri ? darkLogoUri : AGF_LOGO_DATA_URI} alt="Logo AGF PrintValue" className="h-7 w-auto max-w-[175px]" />
-              {installPrompt && <button type="button" onClick={installApp} className="rounded-full bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700">Installa app</button>}
-              <button type="button" role="switch" aria-checked={darkMode} aria-label="Modalità scura" onClick={() => setDarkMode(value => !value)} className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${darkMode ? "border-slate-600 bg-slate-800 text-slate-100" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>
-                <span aria-hidden="true">{darkMode ? "☾" : "☀"}</span>{darkMode ? "Modalità scura" : "Modalità chiara"}
-              </button>
-              <div className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
-                <span className="h-2 w-2 rounded-full bg-emerald-500"></span> {activeLayout.capacity} {activeLayout.capacity === 1 ? "etichetta" : "etichette"} per foglio
-              </div>
-            </div>
+            <div className="agf-rule"></div>
           </header>
 
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_410px]">
             <section className="min-w-0 space-y-5">
               <div className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm" role="tablist" aria-label="Modalità di inserimento">
-                <button role="tab" aria-selected={mode === "manual"} onClick={() => setMode("manual")} className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${mode === "manual" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Inserimento manuale</button>
-                <button role="tab" aria-selected={mode === "import"} onClick={() => setMode("import")} className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${mode === "import" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Importa Excel / CSV</button>
-                <button role="tab" aria-selected={mode === "bancale"} onClick={() => setMode("bancale")} className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${mode === "bancale" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Bancale</button>
+                <button role="tab" aria-selected={mode === "manual"} onClick={() => setMode("manual")} className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${mode === "manual" ? "agf-sel" : "text-slate-600 hover:bg-slate-50"}`}>Inserimento manuale</button>
+                <button role="tab" aria-selected={mode === "import"} onClick={() => setMode("import")} className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${mode === "import" ? "agf-sel" : "text-slate-600 hover:bg-slate-50"}`}>Importa Excel / CSV</button>
+                <button role="tab" aria-selected={mode === "bancale"} onClick={() => setMode("bancale")} className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${mode === "bancale" ? "agf-sel" : "text-slate-600 hover:bg-slate-50"}`}>Bancale</button>
               </div>
 
               {mode === "manual" ? (
@@ -1031,7 +1076,7 @@
                     </div>
                     <div className="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3 2xl:items-center">
                       <label className="text-sm font-medium text-slate-700">Formato etichetta
-                        <select value={bancaleFormat} onChange={e => setBancaleFormat(e.target.value)} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+                        <select value={bancaleFormat} onChange={e => setBancaleFormat(e.target.value)} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-600">
                           <option value="A5">A5 (2 etichette per foglio A4)</option>
                           <option value="A4">A4 (1 etichetta per foglio A4)</option>
                         </select>
@@ -1044,7 +1089,7 @@
                       </label>
                       {bancaleFormat === "A5" && (
                         <label className="text-sm font-medium text-slate-700">Posizione di partenza
-                          <select value={bancaleStartPosition} onChange={e => setBancaleStartPosition(Number(e.target.value))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+                          <select value={bancaleStartPosition} onChange={e => setBancaleStartPosition(Number(e.target.value))} className="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-600">
                             <option value={1}>1 (Metà superiore)</option>
                             <option value={2}>2 (Metà inferiore)</option>
                           </select>
@@ -1058,14 +1103,14 @@
                     </div>
                   </section>
 
-                  <div className="flex flex-col gap-3 rounded-2xl bg-indigo-950 p-4 text-white shadow-lg shadow-indigo-100 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                  <div className="agf-cta flex flex-col gap-3 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                     <div>
                       <p className="font-semibold">Pronto per la stampa bancale?</p>
-                      <p className="mt-1 text-xs text-indigo-200">Foglio A4 verticale · {bancaleFormat === "A5" ? "2 etichette A5 orizzontali" : "1 etichetta A4"}</p>
+                      <p className="agf-soft mt-1 text-xs">Foglio A4 verticale · {bancaleFormat === "A5" ? "2 etichette A5 orizzontali" : "1 etichetta A4"}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={printBancale} className="rounded-xl border border-indigo-300/40 bg-indigo-900 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-800 focus:outline-none focus:ring-4 focus:ring-indigo-300/40">Stampa / Salva PDF</button>
-                      <button type="button" onClick={exportBancaleWorkbook} className="rounded-xl bg-indigo-400 px-5 py-3 text-sm font-bold text-indigo-950 shadow-sm transition hover:bg-indigo-300 focus:outline-none focus:ring-4 focus:ring-indigo-300/40">Esporta Excel Bancale <span aria-hidden="true">→</span></button>
+                      <button type="button" onClick={printBancale} className="agf-btn2 rounded-lg px-4 py-3 text-sm font-semibold transition">Stampa / Salva PDF</button>
+                      <button type="button" onClick={exportBancaleWorkbook} className="agf-btn rounded-lg px-5 py-3 text-sm font-semibold transition">Esporta Excel Bancale <span aria-hidden="true">→</span></button>
                     </div>
                   </div>
                 </>
@@ -1084,14 +1129,14 @@
                         </div>
                       </label>
                       <label className="text-sm font-medium text-slate-700">Griglia di stampa
-                        <select value={layoutKey} onChange={e => setLayoutKey(e.target.value)} className="mt-2 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+                        <select value={layoutKey} onChange={e => setLayoutKey(e.target.value)} className="mt-2 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-600">
                           <option value="2x4">2 × 4 (8 etichette)</option>
                           <option value="1x2">1 × 2 (2 etichette)</option>
                           <option value="custom">Formato personalizzato</option>
                         </select>
                       </label>
                       <label className="text-sm font-medium text-slate-700">Posizione di partenza
-                        <select value={startPosition} onChange={e => setStartPosition(Number(e.target.value))} className="mt-2 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+                        <select value={startPosition} onChange={e => setStartPosition(Number(e.target.value))} className="mt-2 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-600">
                           {Array.from({ length: layout.capacity }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
                         </select>
                       </label>
@@ -1126,9 +1171,9 @@
                     )}
                   </section>
 
-                  <div className="flex flex-col gap-3 rounded-2xl bg-indigo-950 p-4 text-white shadow-lg shadow-indigo-100 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-                    <div><p className="font-semibold">Pronto per la stampa?</p><p className="mt-1 text-xs text-indigo-200">Excel A4 · verticale · scala 95% · margini 0,5 cm</p></div>
-                    <button onClick={exportWorkbook} className="rounded-xl bg-indigo-400 px-5 py-3 text-sm font-bold text-indigo-950 shadow-sm transition hover:bg-indigo-300 focus:outline-none focus:ring-4 focus:ring-indigo-300/40">Esporta Excel Maschera TICO <span aria-hidden="true">→</span></button>
+                  <div className="agf-cta flex flex-col gap-3 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                    <div><p className="font-semibold">Pronto per la stampa?</p><p className="agf-soft mt-1 text-xs">Excel A4 · verticale · scala 95% · margini 0,5 cm</p></div>
+                    <button onClick={exportWorkbook} className="agf-btn rounded-lg px-5 py-3 text-sm font-semibold transition">Esporta Excel Maschera TICO <span aria-hidden="true">→</span></button>
                   </div>
                 </>
               )}
